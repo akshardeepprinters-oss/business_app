@@ -1,0 +1,929 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Stock Management - {{ stock_type }}{% endblock %}
+
+{% block extra_head %}
+<style>
+  /* Custom animations for toast notifications */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  
+  @keyframes fadeOut {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(10px); }
+  }
+  
+  .animate-fadeIn {
+    animation: fadeIn 0.3s ease-out forwards;
+  }
+  
+  .animate-fadeOut {
+    animation: fadeOut 0.3s ease-out forwards;
+  }
+  
+  /* Selected row highlight */
+  tr.selected {
+    background-color: rgba(153, 102, 204, 0.1);
+    border-left: 3px solid #9966CC;
+  }
+  
+  /* Loading state for buttons */
+  .loading {
+    position: relative;
+    pointer-events: none;
+    color: transparent !important;
+  }
+  
+  .loading::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+    border-top-color: transparent;
+    transform: translate(-50%, -50%);
+    animation: spin 0.75s linear infinite;
+  }
+  
+  @keyframes spin {
+    to { transform: translate(-50%, -50%) rotate(360deg); }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="p-4">
+  <div class="bg-white rounded-xl shadow-sm p-4">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+      <div>
+        <h2 class="text-2xl font-semibold text-[#9966CC]">Stock Management</h2>
+        <p class="text-gray-600 mt-1">Manage inventory and track stock levels</p>
+      </div>
+      <button id="addStockBtn"
+        class="bg-[#9966CC] hover:bg-[#7a4da3] text-white px-4 py-2 rounded-lg flex items-center transition-colors">
+        <i class="fas fa-plus mr-2"></i> Add {{ stock_type }} Stock
+      </button>
+    </div>
+
+    <!-- Stock Tab Navigation -->
+    <div class="border-b border-gray-200 mb-6">
+      <nav class="flex space-x-2 -mb-px">
+        <a href="{% url 'management:stock_paper' %}" 
+           class="py-3 px-4 flex items-center font-medium {% if current_tab == 'paper' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}text-gray-500 hover:text-gray-700 hover:border-gray-300{% endif %} rounded-lg">
+          <i class="fas fa-scroll mr-2"></i>Paper
+        </a>
+        <a href="{% url 'management:stock_ink' %}" 
+           class="py-3 px-4 flex items-center font-medium {% if current_tab == 'ink' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}text-gray-500 hover:text-gray-700 hover:border-gray-300{% endif %} rounded-lg">
+          <i class="fas fa-tint mr-2"></i>Ink
+        </a>
+        <a href="{% url 'management:stock_chemicals' %}" 
+           class="py-3 px-4 flex items-center font-medium {% if current_tab == 'chemicals' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}text-gray-500 hover:text-gray-700 hover:border-gray-300{% endif %} rounded-lg">
+          <i class="fas fa-flask mr-2"></i>Chemicals
+        </a>
+      </nav>
+    </div>
+
+    <!-- Low Stock Alert -->
+    {% if low_stock_items %}
+    <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6 rounded">
+      <div class="flex items-center">
+        <div class="flex-shrink-0">
+          <i class="fas fa-exclamation-triangle text-yellow-400 text-xl"></i>
+        </div>
+        <div class="ml-3">
+          <h3 class="text-sm font-medium text-yellow-800">Low Stock Alert</h3>
+          <div class="mt-2 text-sm text-yellow-700">
+            <p>You have {{ low_stock_items|length }} {{ stock_type }} item{{ low_stock_items|length|pluralize }} below the reorder level:</p>
+            <ul class="list-disc list-inside mt-1">
+              {% for item in low_stock_items %}
+              <li>{{ item.name }} ({{ item.quantity }} {{ item.unit }} remaining)</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Stock Items Table -->
+    <div class="table-responsive">
+      <table class="w-full border border-gray-200 text-center dashboard-table">
+        <thead class="admin-table-header">
+          <tr>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider w-12">
+              <input type="checkbox" id="selectAll" class="h-5 w-5 rounded border-gray-300 focus:ring-[#9966CC]">
+            </th>
+            {% if current_tab == 'paper' %}
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Paper Name</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Size</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Type</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Quantity</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Supplier</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Status</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Actions</th>
+            {% else %}
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Item Name</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Quantity</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Unit</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Supplier</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Cost/Unit</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Status</th>
+            <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider">Actions</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody class="bg-white">
+          {% for stock in stocks %}
+          <tr class="hover:bg-gray-50 stock-row" data-stock-id="{{ stock.id }}">
+            <td class="px-4 py-2 whitespace-nowrap">
+              <input type="checkbox" class="stock-checkbox h-5 w-5 rounded border-gray-300 focus:ring-[#9966CC]" data-stock-id="{{ stock.id }}">
+            </td>
+            {% if current_tab == 'paper' %}
+            <td class="px-4 py-2 whitespace-nowrap">
+              <div class="text-sm font-medium text-gray-900">{{ stock.name }}</div>
+            </td>
+            <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+              {% if stock.height and stock.width %}
+              {{ stock.height }} × {{ stock.width }}
+              {% else %}
+              <span class="text-gray-400">N/A</span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-2 whitespace-nowrap">
+              <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800 capitalize">
+                {{ stock.get_paper_type_display|default:"Unknown" }}
+              </span>
+            </td>
+            <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+              {{ stock.quantity }} {{ stock.unit }}
+            </td>
+            <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+              {% if stock.supplier %}
+              {{ stock.supplier.name }}
+              {% else %}
+              <span class="text-gray-400">No supplier</span>
+              {% endif %}
+            </td>
+            {% else %}
+            <td class="px-4 py-2 whitespace-nowrap">
+              <div class="text-sm font-medium text-gray-900">{{ stock.name }}</div>
+            </td>
+            <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+              {{ stock.quantity }}
+            </td>
+            <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+              {{ stock.unit }}
+            </td>
+            <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+              {% if stock.supplier %}
+              {{ stock.supplier.name }}
+              {% else %}
+              <span class="text-gray-400">No supplier</span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+              {{ stock.cost_per_unit }}
+            </td>
+            {% endif %}
+            <td class="px-4 py-2 whitespace-nowrap">
+              {% if stock.is_low_stock %}
+              <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                Low Stock
+              </span>
+              {% else %}
+              <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                In Stock
+              </span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-2 whitespace-nowrap text-sm font-medium">
+              <button onclick="editStock({{ stock.id }})" class="text-[#9966CC] hover:bg-[#f3e8ff] mr-3 p-1 rounded">
+                <i class="fas fa-edit"></i>
+              </button>
+              <button onclick="deleteStock({{ stock.id }})" class="text-red-600 hover:bg-red-50 p-1 rounded">
+                <i class="fas fa-trash"></i>
+              </button>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="{% if current_tab == 'paper' %}8{% else %}8{% endif %}" class="px-4 py-2 text-center text-sm text-gray-500">
+              No {{ stock_type }} stock items found. <button id="addFirstStockBtn" class="text-[#9966CC] hover:bg-[#f3e8ff] font-medium">Add your first item</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Bulk Actions -->
+    <div class="mt-4 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div class="flex items-center">
+        <span id="selectedCount" class="text-sm text-gray-600 mr-4">0 items selected</span>
+        <button id="bulkDeleteBtn" disabled
+          class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex items-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          <i class="fas fa-trash mr-2"></i> Delete Selected
+        </button>
+      </div>
+      
+      <div class="flex space-x-2">
+        <button id="exportStockBtn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg flex items-center transition-colors">
+          <i class="fas fa-file-export mr-2"></i> Export
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Stock Modal -->
+<div id="stockModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden overflow-y-auto h-full w-full z-50">
+  <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-1/2 lg:w-1/3 shadow-lg rounded-md bg-white">
+    <div class="mt-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-medium text-gray-900">Add {{ stock_type }} Stock</h3>
+        <button id="closeModal" class="text-gray-400 hover:text-gray-500">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      
+      <!-- Form validation errors summary -->
+      <div id="formErrors" class="mt-3 mb-3 hidden">
+        <div class="bg-red-50 border-l-4 border-red-400 p-4 rounded">
+          <div class="flex items-center">
+            <div class="flex-shrink-0">
+              <i class="fas fa-exclamation-circle text-red-400"></i>
+            </div>
+            <div class="ml-3">
+              <p class="text-sm text-red-700" id="formErrorsText">
+                Please correct the errors below.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <form id="stockForm" class="mt-4" method="post" action="">
+        {% csrf_token %}
+        <input type="hidden" id="itemId" name="item_id">
+        
+        {% if current_tab == 'paper' %}
+        <!-- Paper Stock Form -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="mb-4">
+            <label for="id_height" class="block text-sm font-medium text-gray-700 mb-1">Height</label>
+            {{ form.height }}
+          </div>
+          <div class="mb-4">
+            <label for="id_width" class="block text-sm font-medium text-gray-700 mb-1">Width</label>
+            {{ form.width }}
+          </div>
+          <div class="mb-4">
+            <label for="id_paper_type" class="block text-sm font-medium text-gray-700 mb-1">Paper Type</label>
+            {{ form.paper_type }}
+          </div>
+          <div class="mb-4">
+            <label for="id_quantity" class="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+            {{ form.quantity }}
+          </div>
+          <div class="mb-4">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Quantity Unit</label>
+            <div class="flex space-x-4">
+              {% for radio in form.quantity_unit %}
+              <div class="flex items-center">
+                {{ radio.tag }}
+                <label for="{{ radio.id_for_label }}" class="ml-2 text-sm text-gray-700">{{ radio.choice_label }}</label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="mb-4">
+            <label for="id_supplier" class="block text-sm font-medium text-gray-700 mb-1">Supplier</label>
+            {{ form.supplier }}
+          </div>
+          <div class="mb-4">
+            <label for="id_cost_per_unit" class="block text-sm font-medium text-gray-700 mb-1">Cost Per Unit</label>
+            {{ form.cost_per_unit }}
+          </div>
+        </div>
+        {% else %}
+        <!-- Default Stock Form for Ink and Chemicals -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="mb-4">
+            <label for="id_name" class="block text-sm font-medium text-gray-700 mb-1">Item Name</label>
+            {{ form.name }}
+          </div>
+          <div class="mb-4">
+            <label for="id_quantity" class="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+            {{ form.quantity }}
+          </div>
+          <div class="mb-4">
+            <label for="id_unit" class="block text-sm font-medium text-gray-700 mb-1">Unit</label>
+            {{ form.unit }}
+          </div>
+          <div class="mb-4">
+            <label for="id_supplier" class="block text-sm font-medium text-gray-700 mb-1">Supplier</label>
+            {{ form.supplier }}
+          </div>
+          <div class="mb-4">
+            <label for="id_cost_per_unit" class="block text-sm font-medium text-gray-700 mb-1">Cost Per Unit</label>
+            {{ form.cost_per_unit }}
+          </div>
+        </div>
+        {% endif %}
+        
+        <div class="items-center mt-6">
+          <button type="submit"
+            class="bg-[#9966CC] hover:bg-[#7a4da3] text-white px-4 py-2 rounded-lg w-full transition-colors">
+            Save Item
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden overflow-y-auto h-full w-full z-50">
+  <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-1/3 shadow-lg rounded-md bg-white">
+    <div class="mt-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-medium text-gray-900">Confirm Delete</h3>
+        <button id="closeDeleteModal" class="text-gray-400 hover:text-gray-500">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="mt-4">
+        <p class="text-gray-600">Are you sure you want to delete this stock item? This action cannot be undone.</p>
+        <div class="mt-6 flex justify-end gap-3">
+          <button id="cancelDelete" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg transition-colors">
+            Cancel
+          </button>
+          <form id="deleteForm" method="post" action="">
+            {% csrf_token %}
+            <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors">
+              Delete
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Delete Confirmation Modal -->
+<div id="bulkDeleteModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden overflow-y-auto h-full w-full z-50">
+  <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-1/3 shadow-lg rounded-md bg-white">
+    <div class="mt-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-medium text-gray-900">Confirm Bulk Delete</h3>
+        <button id="closeBulkDeleteModal" class="text-gray-400 hover:text-gray-500">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="mt-4">
+        <p class="text-gray-600">Are you sure you want to delete <span id="deleteCount">0</span> stock items? This action cannot be undone.</p>
+        <div class="mt-6 flex justify-end gap-3">
+          <button id="cancelBulkDelete" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg transition-colors">
+            Cancel
+          </button>
+          <form id="bulkDeleteForm" method="post" action="{% url 'management:bulk_delete_stock' %}">
+            {% csrf_token %}
+            <div id="selectedStockIds"></div>
+            <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors">
+              Delete All
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Stock Management JavaScript
+  document.addEventListener('DOMContentLoaded', function() {
+    // Modal elements
+    const stockModal = document.getElementById('stockModal');
+    const deleteModal = document.getElementById('deleteModal');
+    const bulkDeleteModal = document.getElementById('bulkDeleteModal');
+    const addStockBtn = document.getElementById('addStockBtn');
+    const addFirstStockBtn = document.getElementById('addFirstStockBtn');
+    const closeModal = document.getElementById('closeModal');
+    const closeDeleteModal = document.getElementById('closeDeleteModal');
+    const closeBulkDeleteModal = document.getElementById('closeBulkDeleteModal');
+    const stockForm = document.getElementById('stockForm');
+    const deleteForm = document.getElementById('deleteForm');
+    const bulkDeleteForm = document.getElementById('bulkDeleteForm');
+    const modalTitle = stockModal.querySelector('h3');
+    const itemIdInput = document.getElementById('itemId');
+    const cancelDelete = document.getElementById('cancelDelete');
+    const cancelBulkDelete = document.getElementById('cancelBulkDelete');
+    const deleteCount = document.getElementById('deleteCount');
+    const selectedStockIds = document.getElementById('selectedStockIds');
+    
+    // Selection elements
+    const selectAllCheckbox = document.getElementById('selectAll');
+    const stockCheckboxes = document.querySelectorAll('.stock-checkbox');
+    const stockRows = document.querySelectorAll('.stock-row');
+    const selectedCount = document.getElementById('selectedCount');
+    const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+    
+    // Open modal for adding new stock
+    function openAddStockModal() {
+      modalTitle.textContent = 'Add {{ stock_type }} Stock';
+      stockForm.reset();
+      itemIdInput.value = '';
+      stockForm.action = '';
+      stockModal.classList.remove('hidden');
+    }
+    
+    // Open modal for editing stock
+    window.editStock = function(stockId) {
+      modalTitle.textContent = 'Edit {{ stock_type }} Stock';
+      itemIdInput.value = stockId;
+      
+      {% if current_tab == 'paper' %}
+      // Show loading state
+      showLoadingState(true);
+      
+      // For paper stock, fetch the item details via AJAX
+      fetch(`/business_app/management/stock/paper/${stockId}/`, {
+        headers: {
+          'X-CSRFToken': getCsrfToken(),
+          'Content-Type': 'application/json'
+        },
+        credentials: 'same-origin'
+      })
+        .then(response => response.json())
+        .then(data => {
+          showLoadingState(false);
+          if (data.success) {
+            const stock = data.stock;
+            // Populate the form with the stock data
+            document.getElementById('id_name').value = stock.name;
+            document.getElementById('id_height').value = stock.height || '';
+            document.getElementById('id_width').value = stock.width || '';
+            document.getElementById('id_paper_type').value = stock.paper_type || '';
+            document.getElementById('id_quantity').value = stock.quantity;
+            
+            // Set the quantity unit radio buttons
+            const quantityUnitRadios = document.querySelectorAll('input[name="quantity_unit"]');
+            quantityUnitRadios.forEach(radio => {
+              if (radio.value === stock.quantity_unit) {
+                radio.checked = true;
+              }
+            });
+            
+            document.getElementById('id_supplier').value = stock.supplier_id || '';
+            document.getElementById('id_reorder_level').value = stock.reorder_level;
+            document.getElementById('id_cost_per_unit').value = stock.cost_per_unit;
+          } else {
+            showErrorMessage('Failed to fetch stock data. Please try again.');
+          }
+        })
+        .catch(error => {
+          showLoadingState(false);
+          console.error('Error:', error);
+          showErrorMessage('An error occurred while fetching stock data. Please try again.');
+        });
+      {% endif %}
+      
+      stockModal.classList.remove('hidden');
+    };
+    
+    // Show loading state
+    function showLoadingState(isLoading) {
+      const loadingOverlay = document.getElementById('loadingOverlay');
+      if (isLoading) {
+        if (!loadingOverlay) {
+          const overlay = document.createElement('div');
+          overlay.id = 'loadingOverlay';
+          overlay.className = 'fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-50';
+          overlay.innerHTML = `
+            <div class="bg-white p-5 rounded-lg shadow-lg">
+              <div class="flex items-center space-x-3">
+                <div class="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-[#9966CC]"></div>
+                <span class="text-gray-700">Loading...</span>
+              </div>
+            </div>
+          `;
+          document.body.appendChild(overlay);
+        }
+      } else {
+        if (loadingOverlay) {
+          document.body.removeChild(loadingOverlay);
+        }
+      }
+    }
+    
+    // Open modal for deleting stock
+    window.deleteStock = function(stockId) {
+      deleteForm.action = `/business_app/management/stock/delete/${stockId}/`;
+      deleteModal.classList.remove('hidden');
+    };
+    
+    // Close modals
+    function closeStockModal() {
+      stockModal.classList.add('hidden');
+    }
+    
+    function closeDeleteConfirmModal() {
+      deleteModal.classList.add('hidden');
+    }
+    
+    function closeBulkDeleteConfirmModal() {
+      bulkDeleteModal.classList.add('hidden');
+    }
+    
+    // Event listeners for modals
+    addStockBtn.addEventListener('click', openAddStockModal);
+    if (addFirstStockBtn) {
+      addFirstStockBtn.addEventListener('click', openAddStockModal);
+    }
+    closeModal.addEventListener('click', closeStockModal);
+    closeDeleteModal.addEventListener('click', closeDeleteConfirmModal);
+    cancelDelete.addEventListener('click', closeDeleteConfirmModal);
+    closeBulkDeleteModal.addEventListener('click', closeBulkDeleteConfirmModal);
+    cancelBulkDelete.addEventListener('click', closeBulkDeleteConfirmModal);
+    
+    // Close modals when clicking outside
+    window.addEventListener('click', function(event) {
+      if (event.target === stockModal) {
+        closeStockModal();
+      }
+      if (event.target === deleteModal) {
+        closeDeleteConfirmModal();
+      }
+      if (event.target === bulkDeleteModal) {
+        closeBulkDeleteConfirmModal();
+      }
+    });
+    
+    // Selection functionality
+    function updateSelectionCount() {
+      const selectedItems = document.querySelectorAll('.stock-checkbox:checked').length;
+      selectedCount.textContent = `${selectedItems} item${selectedItems !== 1 ? 's' : ''} selected`;
+      bulkDeleteBtn.disabled = selectedItems === 0;
+      
+      // Highlight selected rows
+      document.querySelectorAll('.stock-row').forEach(row => {
+        const checkbox = row.querySelector('.stock-checkbox');
+        if (checkbox && checkbox.checked) {
+          row.classList.add('selected');
+        } else {
+          row.classList.remove('selected');
+        }
+      });
+    }
+    
+    // Force update selection state
+    function forceUpdateSelectionState() {
+      updateSelectionCount();
+      
+      // Update select all checkbox state
+      if (selectAllCheckbox) {
+        const allChecked = Array.from(stockCheckboxes).length > 0 && 
+                          Array.from(stockCheckboxes).every(cb => cb.checked);
+        const someChecked = Array.from(stockCheckboxes).some(cb => cb.checked);
+        
+        selectAllCheckbox.checked = allChecked;
+        selectAllCheckbox.indeterminate = !allChecked && someChecked;
+      }
+    }
+    
+    // Select all functionality
+    if (selectAllCheckbox) {
+      selectAllCheckbox.addEventListener('click', function() {
+        const isChecked = this.checked;
+        
+        stockCheckboxes.forEach(checkbox => {
+          checkbox.checked = isChecked;
+        });
+        
+        forceUpdateSelectionState();
+      });
+    }
+    
+    // Individual checkbox selection
+    stockCheckboxes.forEach(checkbox => {
+      checkbox.addEventListener('change', function() {
+        forceUpdateSelectionState();
+      });
+    });
+    
+    // Bulk delete button
+    if (bulkDeleteBtn) {
+      bulkDeleteBtn.addEventListener('click', function() {
+        const selectedItems = Array.from(document.querySelectorAll('.stock-checkbox:checked'));
+        if (selectedItems.length === 0) return;
+        
+        // Update the delete count
+        deleteCount.textContent = selectedItems.length;
+        
+        // Add selected item IDs to the form
+        selectedStockIds.innerHTML = '';
+        selectedItems.forEach(item => {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = 'stock_ids';
+          input.value = item.dataset.stockId;
+          selectedStockIds.appendChild(input);
+        });
+        
+        // Show the bulk delete confirmation modal
+        bulkDeleteModal.classList.remove('hidden');
+      });
+    }
+    
+    // Delete form submission
+    if (deleteForm) {
+      deleteForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.classList.add('loading');
+        
+        fetch(this.action, {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': getCsrfToken(),
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          body: new URLSearchParams(new FormData(this)),
+          credentials: 'same-origin'
+        })
+        .then(response => response.json())
+        .then(data => {
+          submitBtn.classList.remove('loading');
+          closeDeleteConfirmModal();
+          
+          if (data.success) {
+            showSuccessMessage(data.message);
+            // Remove the deleted row from the table
+            const stockId = this.action.split('/').pop();
+            const row = document.querySelector(`.stock-row[data-stock-id="${stockId}"]`);
+            if (row) {
+              row.remove();
+            }
+            
+            // Update selection count
+            forceUpdateSelectionState();
+          } else {
+            showErrorMessage(data.message || 'An error occurred while deleting the item.');
+          }
+        })
+        .catch(error => {
+          submitBtn.classList.remove('loading');
+          closeDeleteConfirmModal();
+          console.error('Error:', error);
+          showErrorMessage('An error occurred while deleting the item. Please try again.');
+        });
+      });
+    }
+    
+    // Bulk delete form submission
+    if (bulkDeleteForm) {
+      bulkDeleteForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.classList.add('loading');
+        
+        fetch(this.action, {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': getCsrfToken(),
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          body: new URLSearchParams(new FormData(this)),
+          credentials: 'same-origin'
+        })
+        .then(response => response.json())
+        .then(data => {
+          submitBtn.classList.remove('loading');
+          closeBulkDeleteConfirmModal();
+          
+          if (data.success) {
+            showSuccessMessage(data.message);
+            
+            // Remove the deleted rows from the table
+            const stockIds = Array.from(this.querySelectorAll('input[name="stock_ids"]')).map(input => input.value);
+            stockIds.forEach(id => {
+              const row = document.querySelector(`.stock-row[data-stock-id="${id}"]`);
+              if (row) {
+                row.remove();
+              }
+            });
+            
+            // Reset selection state
+            if (selectAllCheckbox) {
+              selectAllCheckbox.checked = false;
+              selectAllCheckbox.indeterminate = false;
+            }
+            
+            // Update selection count
+            forceUpdateSelectionState();
+          } else {
+            showErrorMessage(data.message || 'An error occurred while deleting the items.');
+          }
+        })
+        .catch(error => {
+          submitBtn.classList.remove('loading');
+          closeBulkDeleteConfirmModal();
+          console.error('Error:', error);
+          showErrorMessage('An error occurred while deleting the items. Please try again.');
+        });
+      });
+    }
+    
+    // Stock form submission
+    if (stockForm) {
+      stockForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        // Clear previous errors
+        document.querySelectorAll('.error-message').forEach(el => el.remove());
+        document.querySelectorAll('.border-red-500').forEach(el => el.classList.remove('border-red-500'));
+        document.getElementById('formErrors').classList.add('hidden');
+        
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.classList.add('loading');
+        
+        fetch(this.action || window.location.href, {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': getCsrfToken(),
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          body: new URLSearchParams(new FormData(this)),
+          credentials: 'same-origin'
+        })
+        .then(response => response.json())
+        .then(data => {
+          submitBtn.classList.remove('loading');
+          
+          if (data.success) {
+            closeStockModal();
+            showSuccessMessage(data.message);
+            // Reload the page to reflect changes
+            setTimeout(() => {
+              window.location.reload();
+            }, 1000);
+          } else {
+            // Show general error message
+            showErrorMessage(data.message || 'Form validation failed. Please check the form and try again.');
+            
+            // Show form errors summary
+            if (data.errors) {
+              const formErrors = document.getElementById('formErrors');
+              const formErrorsText = document.getElementById('formErrorsText');
+              
+              let errorList = '<ul class="list-disc list-inside mt-2">';
+              let errorCount = 0;
+              
+              // Show field-specific errors
+              Object.keys(data.errors).forEach(field => {
+                const errorMsg = data.errors[field].join(' ');
+                errorList += `<li>${field}: ${errorMsg}</li>`;
+                errorCount++;
+                
+                const fieldElement = document.getElementById(`id_${field}`);
+                if (fieldElement) {
+                  fieldElement.classList.add('border-red-500');
+                  
+                  // Add error message below the field
+                  let errorElement = fieldElement.nextElementSibling;
+                  if (!errorElement || !errorElement.classList.contains('error-message')) {
+                    errorElement = document.createElement('p');
+                    errorElement.className = 'text-red-500 text-xs mt-1 error-message';
+                    fieldElement.parentNode.insertBefore(errorElement, fieldElement.nextSibling);
+                  }
+                  errorElement.textContent = errorMsg;
+                }
+              });
+              
+              errorList += '</ul>';
+              formErrorsText.innerHTML = `Please correct the following ${errorCount} error${errorCount !== 1 ? 's' : ''}:${errorList}`;
+              formErrors.classList.remove('hidden');
+            }
+          }
+        })
+        .catch(error => {
+          submitBtn.classList.remove('loading');
+          console.error('Error:', error);
+          showErrorMessage('An error occurred while saving the form. Please try again.');
+        });
+      });
+    }
+
+    // Export button
+    const exportStockBtn = document.getElementById('exportStockBtn');
+    if (exportStockBtn) {
+      exportStockBtn.addEventListener('click', function() {
+        // In a real implementation, this would trigger an export action
+        showSuccessMessage('Export functionality will be implemented soon.');
+      });
+    }
+    
+    // Helper function to get CSRF token
+    function getCsrfToken() {
+      return document.querySelector('input[name="csrfmiddlewaretoken"]').value;
+    }
+    
+    // Helper function to show error messages
+    function showErrorMessage(message) {
+      // Create a toast notification for error messages
+      const toast = document.createElement('div');
+      toast.className = 'fixed bottom-4 right-4 bg-red-500 text-white px-4 py-2 rounded shadow-lg z-50 animate-fadeIn';
+      toast.innerHTML = `
+        <div class="flex items-center">
+          <i class="fas fa-exclamation-circle mr-2"></i>
+          <span>${message}</span>
+        </div>
+      `;
+      document.body.appendChild(toast);
+      
+      // Remove the toast after 3 seconds
+      setTimeout(() => {
+        toast.classList.add('animate-fadeOut');
+        setTimeout(() => {
+          document.body.removeChild(toast);
+        }, 300);
+      }, 3000);
+    }
+    
+    // Helper function to show success messages
+    function showSuccessMessage(message) {
+      // Create a toast notification for success messages
+      const toast = document.createElement('div');
+      toast.className = 'fixed bottom-4 right-4 bg-green-500 text-white px-4 py-2 rounded shadow-lg z-50 animate-fadeIn';
+      toast.innerHTML = `
+        <div class="flex items-center">
+          <i class="fas fa-check-circle mr-2"></i>
+          <span>${message}</span>
+        </div>
+      `;
+      document.body.appendChild(toast);
+      
+      // Remove the toast after 3 seconds
+      setTimeout(() => {
+        toast.classList.add('animate-fadeOut');
+        setTimeout(() => {
+          document.body.removeChild(toast);
+        }, 300);
+      }, 3000);
+    }
+    
+    // Initialize selection state
+    forceUpdateSelectionState();
+    
+    // Debugging functions
+    window.checkSelectionState = function() {
+      console.log('Selection state:');
+      console.log(`Total checkboxes: ${stockCheckboxes.length}`);
+      console.log(`Checked checkboxes: ${document.querySelectorAll('.stock-checkbox:checked').length}`);
+      console.log(`Select All checked: ${selectAllCheckbox ? selectAllCheckbox.checked : 'N/A'}`);
+      console.log(`Select All indeterminate: ${selectAllCheckbox ? selectAllCheckbox.indeterminate : 'N/A'}`);
+    };
+    
+    window.forceFixSelection = function() {
+      forceUpdateSelectionState();
+      console.log('Selection state has been forcibly updated.');
+    };
+    
+    // Handle keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+      // Ctrl+A or Cmd+A for select all
+      if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
+        if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+          e.preventDefault();
+          if (selectAllCheckbox) {
+            selectAllCheckbox.checked = !selectAllCheckbox.checked;
+            stockCheckboxes.forEach(checkbox => {
+              checkbox.checked = selectAllCheckbox.checked;
+            });
+            forceUpdateSelectionState();
+          }
+        }
+      }
+      
+      // Delete key for bulk delete
+      if (e.key === 'Delete') {
+        if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+          const selectedItems = document.querySelectorAll('.stock-checkbox:checked');
+          if (selectedItems.length > 0 && bulkDeleteBtn && !bulkDeleteBtn.disabled) {
+            e.preventDefault();
+            bulkDeleteBtn.click();
+          }
+        }
+      }
+    });
+  });
+</script>
+{% endblock %}

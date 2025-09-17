@@ -1,0 +1,148 @@
+{% extends "dashboards/base_staff.html" %}
+{% load widget_tweaks %}
+{% block title %}
+  Add User
+{% endblock %}
+{% block page_content %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="text-2xl font-bold text-[#50C878]">Create New User</h2>
+    <p class="text-gray-600">Fill in the details below to create a new user account</p>
+  </div>
+  
+  <div class="card-body">
+    {% if messages %}
+      {% for message in messages %}
+        <div class="mb-4 p-4 rounded-lg {% if message.tags == 'error' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
+          {{ message }}
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    <form method="post" id="addUserForm" class="space-y-6">
+      {% csrf_token %}
+      
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <label for="id_first_name" class="block font-medium text-gray-700 mb-1">First Name *</label>
+          {{ form.first_name|add_class:"w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#50C878]" }}
+          {% if form.first_name.errors %}
+            <p class="text-red-500 text-xs mt-1">{{ form.first_name.errors }}</p>
+          {% endif %}
+        </div>
+
+        <div>
+          <label for="id_last_name" class="block font-medium text-gray-700 mb-1">Last Name *</label>
+          {{ form.last_name|add_class:"w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#50C878]" }}
+          {% if form.last_name.errors %}
+            <p class="text-red-500 text-xs mt-1">{{ form.last_name.errors }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div>
+        <label for="id_email" class="block font-medium text-gray-700 mb-1">Email *</label>
+        {{ form.email|add_class:"w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#50C878]" }}
+        {% if form.email.errors %}
+          <p class="text-red-500 text-xs mt-1">{{ form.email.errors }}</p>
+        {% endif %}
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <label for="id_role" class="block font-medium text-gray-700 mb-1">Role *</label>
+          {{ form.role|add_class:"w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#50C878]" }}
+          {% if form.role.errors %}
+            <p class="text-red-500 text-xs mt-1">{{ form.role.errors }}</p>
+          {% endif %}
+        </div>
+
+        <div id="customerTypeGroup">
+          <label for="id_customer_type" class="block font-medium text-gray-700 mb-1">Customer Type</label>
+          {{ form.customer_type|add_class:"w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#50C878]" }}
+          {% if form.customer_type.errors %}
+            <p class="text-red-500 text-xs mt-1">{{ form.customer_type.errors }}</p>
+          {% endif %}
+        </div>
+
+        <div id="staffTypeGroup" class="hidden">
+          <label for="id_staff_type" class="block font-medium text-gray-700 mb-1">Staff Type</label>
+          {{ form.staff_type|add_class:"w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#50C878]" }}
+          {% if form.staff_type.errors %}
+            <p class="text-red-500 text-xs mt-1">{{ form.staff_type.errors }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <label for="id_whatsapp_number" class="block font-medium text-gray-700 mb-1">WhatsApp Number</label>
+          {{ form.whatsapp_number|add_class:"w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#50C878]" }}
+          {% if form.whatsapp_number.errors %}
+            <p class="text-red-500 text-xs mt-1">{{ form.whatsapp_number.errors }}</p>
+          {% endif %}
+        </div>
+
+        <div>
+          <label for="id_press_name" class="block font-medium text-gray-700 mb-1">Press Name</label>
+          {{ form.press_name|add_class:"w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#50C878]" }}
+          {% if form.press_name.errors %}
+            <p class="text-red-500 text-xs mt-1">{{ form.press_name.errors }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="flex justify-end space-x-4 pt-4">
+        <a href="{% url 'accounts:all_users' %}" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">
+          Cancel
+        </a>
+        <button type="submit" class="bg-[#50C878] hover:bg-[#3da864] text-white rounded-lg px-4 py-2 transition-colors">
+          Create User
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const roleSelect = document.getElementById('id_role');
+    const staffTypeGroup = document.getElementById('staffTypeGroup');
+    const customerTypeGroup = document.getElementById('customerTypeGroup');
+    const staffTypeSelect = document.getElementById('id_staff_type');
+    const customerTypeSelect = document.getElementById('id_customer_type');
+
+    function toggleTypeFields() {
+      const role = roleSelect.value;
+      
+      if (role === 'Staff') {
+        staffTypeGroup.classList.remove('hidden');
+        customerTypeGroup.classList.add('hidden');
+        staffTypeSelect.required = true;
+        customerTypeSelect.required = false;
+      } else if (role === 'Customer') {
+        customerTypeGroup.classList.remove('hidden');
+        staffTypeGroup.classList.add('hidden');
+        customerTypeSelect.required = true;
+        staffTypeSelect.required = false;
+      } else if (role === 'Admin') {
+        staffTypeGroup.classList.remove('hidden');
+        customerTypeGroup.classList.add('hidden');
+        staffTypeSelect.required = true;
+        customerTypeSelect.required = false;
+      } else {
+        // Default to showing customer type
+        customerTypeGroup.classList.remove('hidden');
+        staffTypeGroup.classList.add('hidden');
+        customerTypeSelect.required = true;
+        staffTypeSelect.required = false;
+      }
+    }
+
+    roleSelect.addEventListener('change', toggleTypeFields);
+    
+    // Initialize on page load
+    toggleTypeFields();
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,1012 @@
+{% extends "base.html" %}
+{% load custom_filters %}
+{% load static %}
+
+{% block title %}All Users{% endblock %}
+
+{% block extra_head %}
+<style>
+    body {
+        background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+        min-height: 100vh;
+    }
+    
+    .status-badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+    
+    .status-active {
+        background-color: #dcfce7;
+        color: #16a34a;
+    }
+    
+    .status-inactive {
+        background-color: #fee2e2;
+        color: #dc2626;
+    }
+    
+    .status-pending {
+        background-color: #fef3c7;
+        color: #d97706;
+    }
+    
+    .table-row-hover:hover {
+        background-color: #f9fafb;
+    }
+    
+    .checkbox-round {
+        border-radius: 50%;
+    }
+    
+    .icon-btn {
+        transition: all 0.2s ease;
+    }
+    
+    .icon-btn:hover {
+        transform: scale(1.1);
+    }
+</style>
+<script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                colors: {
+                    primary: '#9966CC',
+                },
+                boxShadow: {
+                    'soft': '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                    'soft-md': '0 6px 10px -1px rgba(0, 0, 0, 0.1), 0 4px 6px -1px rgba(0, 0, 0, 0.05)',
+                    'soft-lg': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+                }
+            }
+        }
+    }
+</script>
+{% endblock %}
+
+{% block page_content %}
+{% if all_users %}
+    <!-- Header -->
+    <div class="bg-white rounded-xl shadow-soft-lg p-6 mb-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between">
+            <div class="flex items-center mb-4 md:mb-0">
+                <div class="h-12 w-12 bg-purple-100 rounded-full flex items-center justify-center mr-4">
+                    <i class="fas fa-users text-primary text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">All Users</h1>
+                    <p class="text-gray-600">Manage your users and permissions</p>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row items-center gap-3">
+                <button onclick="openAddUserModal()" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                    <i class="fas fa-plus mr-2"></i>
+                    Add User
+                </button>
+                <input type="text" id="userSearch" placeholder="Search users..." class="w-48 px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary">
+                <div class="flex items-center space-x-2">
+                    <button class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 shadow-lg shadow-green-500/50 dark:shadow-lg dark:shadow-green-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        <i class="fas fa-file-excel text-lg"></i>
+                    </button>
+                    <button class="text-white bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 shadow-lg shadow-red-500/50 dark:shadow-lg dark:shadow-red-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        <i class="fas fa-file-pdf text-lg"></i>
+                    </button>
+                    <button class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        <i class="fas fa-trash-restore text-lg"></i>
+                    </button>
+                    <button class="text-white bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-blue-300 dark:focus:ring-blue-800 shadow-lg shadow-blue-500/50 dark:shadow-lg dark:shadow-blue-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        <i class="fas fa-users-cog text-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bulk Actions -->
+    <div class="bg-white rounded-xl shadow-soft-lg p-6 mb-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <!-- User Type Navigation -->
+            <div class="flex overflow-x-auto bg-gray-100 rounded-lg p-1 space-x-1">
+                <a href="{% url 'accounts:all_users' %}?role=all" 
+                   class="px-4 py-2 rounded-md {% if request.GET.role == 'all' or not request.GET.role %}bg-primary text-white{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap text-center">All</a>
+                <a href="{% url 'accounts:all_users' %}?role=customer" 
+                   class="px-4 py-2 rounded-md {% if request.GET.role == 'customer' %}bg-primary text-white{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap text-center">Customer</a>
+                <a href="{% url 'accounts:all_users' %}?role=staff" 
+                   class="px-4 py-2 rounded-md {% if request.GET.role == 'staff' %}bg-primary text-white{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap text-center">Staff</a>
+                <a href="{% url 'accounts:all_users' %}?role=admin" 
+                   class="px-4 py-2 rounded-md {% if request.GET.role == 'admin' %}bg-primary text-white{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap text-center">Admin</a>
+            </div>
+
+            <!-- Bulk Action Buttons -->
+            <div class="flex flex-col sm:flex-row items-center gap-2">
+                <div class="flex items-center gap-2">
+                    <button id="selectAllBtn" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Select All</button>
+                    <button id="deselectAllBtn" class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Deselect All</button>
+                    <button id="bulkGeneratePasswordsBtn" class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 shadow-lg shadow-green-500/50 dark:shadow-lg dark:shadow-green-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Generate Passwords(<span id="selectedCountPasswords">0</span>)</button>
+                    <button id="bulkDeleteBtn" class="text-white bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 shadow-lg shadow-red-500/50 dark:shadow-lg dark:shadow-red-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Delete(<span id="selectedCount">0</span>)</button>
+                </div>
+                <div class="text-sm text-gray-600 whitespace-nowrap">
+                    <span id="totalUsers">{{ all_users|length }}</span> users total
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="bg-white rounded-xl shadow-soft-lg overflow-hidden">
+        <div class="p-6">
+            <div class="overflow-x-auto">
+                <table class="w-full border border-gray-200 rounded-lg overflow-hidden">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="py-3 px-4 border-b text-center">
+                                <input type="checkbox" id="selectAllCheckbox" class="rounded checkbox-round h-4 w-4">
+                            </th>
+                            <th class="py-3 px-4 border-b text-center font-semibold text-primary uppercase text-sm">First Name</th>
+                            <th class="py-3 px-4 border-b text-center font-semibold text-primary uppercase text-sm">Last Name</th>
+                            <th class="py-3 px-4 border-b text-center font-semibold text-primary uppercase text-sm">User ID</th>
+                            <th class="py-3 px-4 border-b text-center font-semibold text-primary uppercase text-sm">Email</th>
+                            <th class="py-3 px-4 border-b text-center font-semibold text-primary uppercase text-sm">Password</th>
+                            <th class="py-3 px-4 border-b text-center font-semibold text-primary uppercase text-sm">WhatsApp</th>
+                            <th class="py-3 px-4 border-b text-center font-semibold text-primary uppercase text-sm">Press Name</th>
+                            <th class="py-3 px-4 border-b text-center font-semibold text-primary uppercase text-sm">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200">
+                        {% for u in all_users %}
+                        <tr class="table-row-hover" data-user-id="{{ u.id }}">
+                            <td class="py-3 px-4 text-center">
+                                <input type="checkbox" class="user-checkbox rounded checkbox-round h-4 w-4" value="{{ u.id }}">
+                            </td>
+                            <td class="py-3 px-4 text-center font-medium">{{ u.first_name|default:"-" }}</td>
+                            <td class="py-3 px-4 text-center font-medium">{{ u.last_name|default:"-" }}</td>
+                            <td class="py-3 px-4 text-center">{{ u.username }}</td>
+                            <td class="py-3 px-4 text-center">{{ u.email }}</td>
+                            <td class="py-3 px-4 text-center">{{ u|get_profile_field:'raw_password'|default:'-' }}</td>
+                            <td class="py-3 px-4 text-center">{{ u|get_profile_field:'whatsapp_number'|default:'-' }}</td>
+                            <td class="py-3 px-4 text-center">{{ u|get_profile_field:'press_name'|default:'-' }}</td>
+                            <td class="py-3 px-4 text-center">
+                                <div class="flex justify-center space-x-2">
+                                    <button class="edit-user-btn text-blue-600 hover:text-blue-700 icon-btn" data-user-id="{{ u.id }}">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <form method="post" action="/accounts/delete/{{ u.id }}/" class="inline delete-form">
+                                        {% csrf_token %}
+                                        <button type="submit" class="text-red-600 hover:text-red-700 icon-btn">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                    {% if u|get_profile_field:'whatsapp_number' %}
+                                    <a href="{% url 'accounts:send_whatsapp_welcome' u.id %}" target="_blank" class="text-green-600 hover:text-green-700 icon-btn">
+                                        <i class="fab fa-whatsapp"></i>
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center py-3 text-gray-400 italic">
+                                No users found
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<!-- Delete User Confirmation Modal -->
+<div id="deleteUserModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
+            <div class="p-6">
+                <div class="text-center">
+                    <i class="fas fa-exclamation-triangle text-red-500 text-4xl mb-4"></i>
+                    <h3 class="text-xl font-semibold text-gray-900 mb-2">Confirm Delete User</h3>
+                    <p class="text-gray-600 mb-6">
+                        Are you sure you want to delete <strong id="deleteUserName"></strong>?
+                        This action can be undone later.
+                    </p>
+                    <div class="flex space-x-4">
+                        <button type="button" onclick="closeDeleteUserModal()" class="flex-1 text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                            Cancel
+                        </button>
+                        <form id="deleteUserForm" method="post" action="/accounts/delete/0/" class="flex-1">
+                            {% csrf_token %}
+                            <button type="submit" class="w-full text-white bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 shadow-lg shadow-red-500/50 dark:shadow-lg dark:shadow-red-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                                Yes, Delete User
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add User Modal -->
+<div id="addUserModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-xl shadow-soft-lg max-w-2xl w-full">
+            <div class="flex justify-between items-center p-6 border-b">
+                <h3 class="text-lg font-semibold text-gray-900">Add New User</h3>
+                <button onclick="closeAddUserModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <form id="addUserForm" class="p-6 space-y-4">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">Role</label>
+                        <select name="role" id="addUserRole" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary" required>
+                            <option value="">Select Role</option>
+                            <option value="Customer">Customer</option>
+                            <option value="Staff">Staff</option>
+                            <option value="Admin">Admin</option>
+                        </select>
+                        <p id="addUserRoleError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+                    </div>
+
+                    <div id="addStaffTypeGroup" class="hidden">
+                        <label class="block text-gray-700 font-medium mb-2">Staff Type</label>
+                        <select name="staff_type" id="addStaffType" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary">
+                            <option value="">Select Staff Type</option>
+                            <option value="Manager">Manager</option>
+                            <option value="Accountant">Accountant</option>
+                            <option value="Operator">Operator</option>
+                            <option value="Helper">Helper</option>
+                        </select>
+                        <p id="addStaffTypeError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+                    </div>
+
+                    <div id="addCustomerTypeGroup" class="hidden">
+                        <label class="block text-gray-700 font-medium mb-2">Customer Type</label>
+                        <select name="customer_type" id="addCustomerType" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary">
+                            <option value="">Select Customer Type</option>
+                            <option value="Credit">Credit</option>
+                            <option value="Short Credit">Short Credit</option>
+                            <option value="Temporary">Temporary</option>
+                            <option value="Received">Received</option>
+                        </select>
+                        <p id="addCustomerTypeError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">First Name</label>
+                        <input type="text" name="first_name" id="addUserFirstName" placeholder="First Name" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary" required>
+                        <p id="addUserFirstNameError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">Last Name</label>
+                        <input type="text" name="last_name" id="addUserLastName" placeholder="Last Name" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary" required>
+                        <p id="addUserLastNameError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block text-gray-700 font-medium mb-2">Email</label>
+                        <input type="email" name="email" id="addUserEmail" placeholder="Email" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary" required>
+                        <p id="addUserEmailError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">WhatsApp Number</label>
+                        <input type="text" name="whatsapp_number" id="addUserWhatsApp" placeholder="+91XXXXXXXXXX" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary">
+                        <p id="addUserWhatsAppError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">Press Name</label>
+                        <input type="text" name="press_name" id="addUserPressName" placeholder="Press/Business Name" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary">
+                        <p id="addUserPressNameError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-3 pt-4">
+                    <button type="button" onclick="closeAddUserModal()" class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        Cancel
+                    </button>
+                    <button type="submit" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        Create User
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div id="editUserModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-xl shadow-soft-lg max-w-2xl w-full">
+            <div class="flex justify-between items-center p-6 border-b">
+                <h3 class="text-lg font-semibold text-gray-900">Edit User</h3>
+                <button onclick="closeEditUserModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <form id="editUserForm" class="p-6 space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="user_id" id="editUserId">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">First Name</label>
+                        <input type="text" name="first_name" id="editUserFirstName" placeholder="First Name" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary" required>
+                        <p id="editUserFirstNameError" class="text-red-500 text-xs mt-1 hidden"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">Last Name</label>
+                        <input type="text" name="last_name" id="editUserLastName" placeholder="Last Name" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary" required>
+                        <p id="editUserLastNameError" class="text-red-500 text-xs mt-1 hidden"></p>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block text-gray-700 font-medium mb-2">Email</label>
+                        <input type="email" name="email" id="editUserEmail" placeholder="Email" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary" required>
+                        <p id="editUserEmailError" class="text-red-500 text-xs mt-1 hidden"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">Username</label>
+                        <input type="text" name="username" id="editUserUsername" placeholder="Username" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary" required>
+                        <p id="editUserUsernameError" class="text-red-500 text-xs mt-1 hidden"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">Password</label>
+                        <input type="text" name="current_password" id="editUserPassword" placeholder="Enter password" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary">
+                        <p id="editUserPasswordError" class="text-red-500 text-xs mt-1 hidden"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">WhatsApp Number</label>
+                        <input type="text" name="whatsapp_number" id="editUserWhatsApp" placeholder="+91XXXXXXXXXX" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary">
+                        <p id="editUserWhatsAppError" class="text-red-500 text-xs mt-1 hidden"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-2">Press Name</label>
+                        <input type="text" name="press_name" id="editUserPressName" placeholder="Press/Business Name" class="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary">
+                        <p id="editUserPressNameError" class="text-red-500 text-xs mt-1 hidden"></p>
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-3 pt-4">
+                    <button type="button" onclick="closeEditUserModal()" class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        Cancel
+                    </button>
+                    <button type="submit" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Fix Duplicates Modal -->
+<div id="fixDuplicatesModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col">
+            <!-- Header -->
+            <div class="flex justify-between items-center p-6 border-b bg-violet-50">
+                <div class="flex items-center">
+                    <i class="fas fa-users-cog text-violet-600 text-2xl mr-3"></i>
+                    <h3 class="text-xl font-semibold text-violet-800">🔧 Fix Duplicate Usernames</h3>
+                </div>
+                <button onclick="closeFixDuplicatesModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Content Area -->
+            <div class="flex-1 overflow-auto p-6">
+                <!-- Loading State -->
+                <div id="fixDuplicatesLoading" class="flex items-center justify-center py-12">
+                    <div class="text-center">
+                        <i class="fas fa-spinner fa-spin text-violet-600 text-3xl mb-3"></i>
+                        <p class="text-gray-600">Loading duplicate usernames...</p>
+                    </div>
+                </div>
+
+                <!-- Content will be loaded here -->
+                <div id="fixDuplicatesContent">
+                    <!-- Dynamic content loaded via AJAX -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Modal Functions
+    function openAddUserModal() {
+        // Reset form
+        document.getElementById('addUserForm').reset();
+        document.getElementById('addStaffTypeGroup').classList.add('hidden');
+        document.getElementById('addCustomerTypeGroup').classList.add('hidden');
+        
+        // Show modal
+        document.getElementById('addUserModal').classList.remove('hidden');
+    }
+
+    function closeAddUserModal() {
+        document.getElementById('addUserModal').classList.add('hidden');
+    }
+
+    function openEditUserModal(userId) {
+        // Fetch user details and populate the edit modal
+        fetch(`/accounts/api/user/${userId}/`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const user = data.user;
+                    document.getElementById('editUserId').value = user.id;
+                    document.getElementById('editUserFirstName').value = user.first_name;
+                    document.getElementById('editUserLastName').value = user.last_name;
+                    document.getElementById('editUserEmail').value = user.email;
+                    document.getElementById('editUserUsername').value = user.username;
+                    document.getElementById('editUserPassword').value = user.raw_password || '';
+                    document.getElementById('editUserWhatsApp').value = user.whatsapp_number || '';
+                    document.getElementById('editUserPressName').value = user.press_name || '';
+                    document.getElementById('editUserModal').classList.remove('hidden');
+                } else {
+                    alert('Error loading user details: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching user details:', error);
+                alert('Error loading user details');
+            });
+    }
+
+    function closeEditUserModal() {
+        document.getElementById('editUserModal').classList.add('hidden');
+    }
+
+    // Handle role selection in add user form
+    document.getElementById('addUserRole').addEventListener('change', function () {
+        const role = this.value;
+        const staffTypeGroup = document.getElementById('addStaffTypeGroup');
+        const customerTypeGroup = document.getElementById('addCustomerTypeGroup');
+
+        staffTypeGroup.classList.add('hidden');
+        customerTypeGroup.classList.add('hidden');
+
+        if (role === 'Staff') {
+            staffTypeGroup.classList.remove('hidden');
+        } else if (role === 'Customer') {
+            customerTypeGroup.classList.remove('hidden');
+        }
+    });
+
+    // Handle add user form submission
+    document.getElementById('addUserForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        // Debug: Log form data
+        const formData = new FormData(this);
+        console.log('Form data being sent:');
+        for (let [key, value] of formData.entries()) {
+            console.log(key, value);
+        }
+
+        // Clear previous errors
+        document.querySelectorAll('[id$="Error"]').forEach(el => {
+            el.classList.add('hidden');
+            el.textContent = '';
+        });
+        document.querySelectorAll('.error-message').forEach(el => el.remove());
+
+        // Get CSRF token properly
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        fetch('/accounts/add-user/', {
+            method: 'POST',
+            body: formData,
+            credentials: 'same-origin',
+            headers: {
+                'X-CSRFToken': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+            .then(response => {
+                console.log('Response status:', response.status);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Response data:', data);
+                if (data.success) {
+                    // Close modal and refresh the page to show updated data
+                    closeAddUserModal();
+                    location.reload();
+                } else {
+                    // Display errors
+                    console.log('Form validation errors:', data.errors);
+
+                    // Remove any existing error messages
+                    document.querySelectorAll('.error-message').forEach(el => el.remove());
+                    document.querySelectorAll('.field-error').forEach(el => {
+                        el.textContent = '';
+                        el.classList.add('hidden');
+                    });
+
+                    if (data.errors) {
+                        // Show error message at the top of the form if there's a general message
+                        if (data.message) {
+                            const formElement = document.getElementById('addUserForm');
+                            const errorDiv = document.createElement('div');
+                            errorDiv.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 error-message';
+                            errorDiv.textContent = data.message;
+
+                            // Remove any existing error messages
+                            document.querySelectorAll('.error-message').forEach(el => el.remove());
+
+                            formElement.prepend(errorDiv);
+                        }
+
+                        // Display field-specific errors
+                        for (const [field, errors] of Object.entries(data.errors)) {
+                            // Special handling for role field since it has a different ID pattern
+                            let errorElementId = `addUser${field.charAt(0).toUpperCase() + field.slice(1)}Error`;
+                            if (field === 'role') {
+                                errorElementId = 'addUserRoleError';
+                            } else if (field === 'customer_type') {
+                                errorElementId = 'addCustomerTypeError';
+                            } else if (field === 'staff_type') {
+                                errorElementId = 'addStaffTypeError';
+                            } else if (field === '__all__') {
+                                // Handle non-field errors
+                                const formElement = document.getElementById('addUserForm');
+                                const errorDiv = document.createElement('div');
+                                errorDiv.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 error-message';
+                                errorDiv.textContent = errors.join(', ');
+                                formElement.prepend(errorDiv);
+                                continue;
+                            }
+
+                            const errorElement = document.getElementById(errorElementId);
+                            if (errorElement) {
+                                errorElement.textContent = errors.join(', ');
+                                errorElement.classList.remove('hidden');
+                            } else {
+                                // If we can't find a specific error element, show it as a general error
+                                const formElement = document.getElementById('addUserForm');
+                                const errorDiv = document.createElement('div');
+                                errorDiv.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 error-message';
+                                errorDiv.textContent = `${field}: ${errors.join(', ')}`;
+                                formElement.prepend(errorDiv);
+                            }
+                        }
+                    } else if (data.message) {
+                        // Show general error message
+                        const formElement = document.getElementById('addUserForm');
+                        const errorDiv = document.createElement('div');
+                        errorDiv.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 error-message';
+                        errorDiv.textContent = data.message;
+                        formElement.prepend(errorDiv);
+                    } else {
+                        alert('Error adding user: ' + (data.message || 'Unknown error'));
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Network error or parsing error:', error);
+
+                // Remove any existing error messages
+                document.querySelectorAll('.error-message').forEach(el => el.remove());
+
+                // Show general error message
+                const formElement = document.getElementById('addUserForm');
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 error-message';
+                errorDiv.textContent = `Error: ${error.message}. Please check the console for more details and try again.`;
+                formElement.prepend(errorDiv);
+            });
+    });
+
+    // Handle edit user form submission
+    document.getElementById('editUserForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        // Clear previous errors
+        document.querySelectorAll('[id^="editUser"][id$="Error"]').forEach(el => {
+            el.classList.add('hidden');
+            el.textContent = '';
+        });
+
+        const formData = new FormData(this);
+        const userId = document.getElementById('editUserId').value;
+
+        fetch(`/accounts/edit-user/${userId}/`, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Close modal and refresh the page to show updated data
+                    closeEditUserModal();
+                    location.reload();
+                } else {
+                    // Display errors
+                    if (data.errors) {
+                        for (const [field, errors] of Object.entries(data.errors)) {
+                            const errorElement = document.getElementById(`editUser${field.charAt(0).toUpperCase() + field.slice(1)}Error`);
+                            if (errorElement) {
+                                errorElement.textContent = errors.join(', ');
+                                errorElement.classList.remove('hidden');
+                            }
+                        }
+                    } else {
+                        alert('Error updating user: ' + data.message);
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error updating user:', error);
+                alert('Error updating user');
+            });
+    });
+
+    // Close modals when clicking outside
+    window.addEventListener('click', function (e) {
+        const addUserModal = document.getElementById('addUserModal');
+        const editUserModal = document.getElementById('editUserModal');
+        const deleteUserModal = document.getElementById('deleteUserModal');
+        const fixDuplicatesModal = document.getElementById('fixDuplicatesModal');
+
+        if (e.target === addUserModal) {
+            closeAddUserModal();
+        }
+
+        if (e.target === editUserModal) {
+            closeEditUserModal();
+        }
+
+        if (e.target === deleteUserModal) {
+            closeDeleteUserModal();
+        }
+
+        if (e.target === fixDuplicatesModal) {
+            closeFixDuplicatesModal();
+        }
+    });
+
+    // Close modals with Escape key
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            const addUserModal = document.getElementById('addUserModal');
+            const editUserModal = document.getElementById('editUserModal');
+            const deleteUserModal = document.getElementById('deleteUserModal');
+            const fixDuplicatesModal = document.getElementById('fixDuplicatesModal');
+
+            if (!addUserModal.classList.contains('hidden')) {
+                closeAddUserModal();
+            }
+
+            if (!editUserModal.classList.contains('hidden')) {
+                closeEditUserModal();
+            }
+
+            if (!deleteUserModal.classList.contains('hidden')) {
+                closeDeleteUserModal();
+            }
+
+            if (!fixDuplicatesModal.classList.contains('hidden')) {
+                closeFixDuplicatesModal();
+            }
+        }
+    });
+
+    // Keep existing JavaScript functionality
+    document.addEventListener('DOMContentLoaded', function () {
+        // Search functionality
+        document.getElementById('userSearch')?.addEventListener('keyup', function () {
+            const searchTerm = this.value.toLowerCase();
+            const rows = document.querySelectorAll('tbody tr');
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(searchTerm) ? '' : 'none';
+            });
+        });
+
+        // Bulk selection functionality
+        document.getElementById('selectAllBtn')?.addEventListener('click', function () {
+            document.querySelectorAll('.user-checkbox').forEach(checkbox => {
+                checkbox.checked = true;
+            });
+            updateBulkDeleteButton();
+            updateBulkPasswordButton();
+        });
+
+        document.getElementById('deselectAllBtn')?.addEventListener('click', function () {
+            document.querySelectorAll('.user-checkbox').forEach(checkbox => {
+                checkbox.checked = false;
+            });
+            updateBulkDeleteButton();
+            updateBulkPasswordButton();
+        });
+
+        document.querySelectorAll('.user-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', updateBulkDeleteButton);
+            checkbox.addEventListener('change', updateBulkPasswordButton);
+        });
+
+        document.getElementById('selectAllCheckbox')?.addEventListener('change', function () {
+            const isChecked = this.checked;
+            document.querySelectorAll('.user-checkbox').forEach(checkbox => {
+                checkbox.checked = isChecked;
+            });
+            updateBulkDeleteButton();
+            updateBulkPasswordButton();
+        });
+
+        // Update the table header select all checkbox when individual checkboxes change
+        function updateSelectAllHeader() {
+            const allCheckboxes = document.querySelectorAll('.user-checkbox');
+            const selectAllHeader = document.getElementById('selectAllCheckbox');
+            if (allCheckboxes.length > 0 && selectAllHeader) {
+                const allChecked = Array.from(allCheckboxes).every(checkbox => checkbox.checked);
+                const someChecked = Array.from(allCheckboxes).some(checkbox => checkbox.checked);
+
+                selectAllHeader.checked = allChecked;
+                selectAllHeader.indeterminate = someChecked && !allChecked;
+            }
+        }
+
+        // Update both button states when individual checkboxes change
+        function updateAllButtons() {
+            updateBulkDeleteButton();
+            updateBulkPasswordButton();
+            updateSelectAllHeader();
+        }
+
+        // Add event listener to update all buttons and header select all checkbox
+        document.querySelectorAll('.user-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', updateAllButtons);
+        });
+
+        // Bulk delete functionality
+        document.getElementById('bulkDeleteBtn')?.addEventListener('click', function () {
+            const selectedUserIds = Array.from(document.querySelectorAll('.user-checkbox:checked'))
+                .map(checkbox => checkbox.value);
+
+            if (selectedUserIds.length === 0) {
+                alert('Please select at least one user to delete.');
+                return;
+            }
+
+            if (confirm(`Are you sure you want to delete ${selectedUserIds.length} selected user(s)?`)) {
+                // Create a form and submit it
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '{% url "accounts:bulk_delete_users" %}';
+
+                const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').cloneNode(true);
+                form.appendChild(csrfToken);
+
+                selectedUserIds.forEach(id => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'user_ids';
+                    input.value = id;
+                    form.appendChild(input);
+                });
+
+                document.body.appendChild(form);
+                form.submit();
+            }
+        });
+
+        // Bulk password generation functionality
+        document.getElementById('bulkGeneratePasswordsBtn')?.addEventListener('click', function () {
+            const selectedUserIds = Array.from(document.querySelectorAll('.user-checkbox:checked'))
+                .map(checkbox => checkbox.value);
+
+            if (selectedUserIds.length === 0) {
+                alert('Please select at least one user to generate passwords.');
+                return;
+            }
+
+            if (confirm(`Are you sure you want to generate new passwords for ${selectedUserIds.length} selected user(s)?`)) {
+                // Create form data
+                const formData = new FormData();
+                formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+
+                selectedUserIds.forEach(id => {
+                    formData.append('user_ids', id);
+                });
+
+                // Send AJAX request
+                fetch('{% url "accounts:bulk_generate_passwords" %}', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            alert(data.message);
+                            // Refresh the page to show updated passwords
+                            location.reload();
+                        } else {
+                            alert('Error: ' + data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert('An error occurred while generating passwords.');
+                    });
+            }
+        });
+
+        // Update bulk delete button state
+        function updateBulkDeleteButton() {
+            const selectedCount = document.querySelectorAll('.user-checkbox:checked').length;
+            const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+            const selectedCountSpan = document.getElementById('selectedCount');
+
+            selectedCountSpan.textContent = selectedCount;
+
+            if (selectedCount > 0) {
+                bulkDeleteBtn.disabled = false;
+                bulkDeleteBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                bulkDeleteBtn.disabled = true;
+                bulkDeleteBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        // Update bulk password generation button state
+        function updateBulkPasswordButton() {
+            const selectedCount = document.querySelectorAll('.user-checkbox:checked').length;
+            const bulkPasswordBtn = document.getElementById('bulkGeneratePasswordsBtn');
+            const selectedCountSpan = document.getElementById('selectedCountPasswords');
+
+            selectedCountSpan.textContent = selectedCount;
+
+            if (selectedCount > 0) {
+                bulkPasswordBtn.disabled = false;
+                bulkPasswordBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                bulkPasswordBtn.disabled = true;
+                bulkPasswordBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        // Initialize button states
+        updateBulkDeleteButton();
+        updateBulkPasswordButton();
+    });
+
+    // Delete User Modal Functions
+    function openDeleteUserModal(userId, username) {
+        document.getElementById('deleteUserName').textContent = username;
+        document.getElementById('deleteUserForm').action = '/accounts/delete/' + userId + '/';
+        document.getElementById('deleteUserModal').classList.remove('hidden');
+    }
+
+    function closeDeleteUserModal() {
+        document.getElementById('deleteUserModal').classList.add('hidden');
+    }
+
+    // Fix Duplicates Modal Functions
+    function openFixDuplicatesModal() {
+        loadFixDuplicatesContent();
+        document.getElementById('fixDuplicatesModal').classList.remove('hidden');
+    }
+
+    function closeFixDuplicatesModal() {
+        document.getElementById('fixDuplicatesModal').classList.add('hidden');
+    }
+
+    function loadFixDuplicatesContent() {
+        fetch('{% url "accounts:fix_duplicate_usernames" %}', {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.html) {
+                    document.getElementById('fixDuplicatesContent').innerHTML = data.html;
+
+                    // Add event listener to the form if it exists
+                    const fixDuplicatesForm = document.querySelector('#fixDuplicatesForm');
+                    if (fixDuplicatesForm) {
+                        fixDuplicatesForm.addEventListener('submit', function (e) {
+                            e.preventDefault();
+
+                            // Show loading state
+                            this.querySelector('button[type="submit"]').disabled = true;
+                            this.querySelector('button[type="submit"]').innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Processing...';
+
+                            const formData = new FormData(this);
+                            fetch('{% url "accounts:fix_duplicate_usernames" %}', {
+                                method: 'POST',
+                                body: formData,
+                                headers: {
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                                }
+                            })
+                                .then(response => response.json())
+                                .then(data => {
+                                    if (data.success) {
+                                        // Show success message
+                                        document.getElementById('fixDuplicatesContent').innerHTML = `
+                                        <div class="bg-green-50 p-4 border border-green-200 rounded-lg mb-4">
+                                            <h3 class="font-bold text-green-800 mb-2">Success!</h3>
+                                            <p class="text-green-700">${data.message}</p>
+                                        </div>
+                                        <div class="mt-4 text-center">
+                                            <button type="button" onclick="closeFixDuplicatesModal(); window.location.reload();" 
+                                                    class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                                                Close and Refresh
+                                            </button>
+                                        </div>
+                                        `;
+                                    }
+                                });
+                        });
+                    }
+                }
+            });
+    }
+
+    // Update delete forms to use modal
+    document.addEventListener('DOMContentLoaded', function () {
+        const deleteForms = document.querySelectorAll('.delete-form');
+        deleteForms.forEach(form => {
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const userId = this.closest('tr').dataset.userId;
+                const username = this.closest('tr').querySelector('td:nth-child(4)').textContent;
+                openDeleteUserModal(userId, username);
+            });
+        });
+    });
+
+    // Update edit user buttons to use modal
+    document.addEventListener('DOMContentLoaded', function () {
+        const editUserButtons = document.querySelectorAll('.edit-user-btn');
+        editUserButtons.forEach(button => {
+            button.addEventListener('click', function () {
+                const userId = this.dataset.userId;
+                openEditUserModal(userId);
+            });
+        });
+    });
+
+    // Update the fix duplicates link to use modal
+    document.addEventListener('DOMContentLoaded', function () {
+        const fixDuplicatesLink = document.getElementById('fixDuplicatesLink');
+        if (fixDuplicatesLink) {
+            fixDuplicatesLink.addEventListener('click', function (e) {
+                e.preventDefault();
+                openFixDuplicatesModal();
+            });
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

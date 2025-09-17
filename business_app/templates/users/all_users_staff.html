@@ -1,0 +1,83 @@
+{% extends "dashboards/base_staff.html" %}
+{% load custom_filters %}
+
+{% block title %}All Users{% endblock %}
+
+{% block page_content %}
+<div class="dashboard-card">
+  <div class="flex flex-col md:flex-row md:justify-between md:items-center mb-6 gap-4">
+    <div>
+      <h2 class="text-2xl font-bold text-[#50C878]">All Users</h2>
+    </div>
+    <div class="flex flex-col sm:flex-row items-center gap-3">
+      <button onclick="window.location.href='{% url 'accounts:add_user' %}'" class="bg-[#50C878] hover:bg-[#3da864] text-white rounded-lg px-4 py-2 transition-colors">
+        <i class="fas fa-plus mr-2"></i>
+        Add User
+      </button>
+      <input type="text" id="userSearch" placeholder="Search users..."
+        class="w-64 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring focus:ring-[#50C878]">
+    </div>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table class="w-full border text-center" id="usersTable">
+      <thead class="bg-gray-100 text-[#50C878] uppercase font-medium">
+        <tr>
+          <th class="px-4 py-2">First Name</th>
+          <th class="px-4 py-2">Last Name</th>
+          <th class="px-4 py-2">User ID</th>
+          <th class="px-4 py-2">Email</th>
+          <th class="px-4 py-2">WhatsApp</th>
+          <th class="px-4 py-2">Press Name</th>
+          <th class="px-4 py-2">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="bg-white">
+        {% for u in all_users %}
+        <tr class="hover:bg-gray-50" data-user-id="{{ u.id }}">
+          <td class="px-4 py-2 border font-medium">{{ u.first_name|default:"-" }}</td>
+          <td class="px-4 py-2 border font-medium">{{ u.last_name|default:"-" }}</td>
+          <td class="px-4 py-2 border">{{ u.username }}</td>
+          <td class="px-4 py-2 border">{{ u.email }}</td>
+          <td class="px-4 py-2 border">{{ u|get_profile_field:'whatsapp_number'|default:"-" }}</td>
+          <td class="px-4 py-2 border">{{ u|get_profile_field:'press_name'|default:"-" }}</td>
+          <td class="px-4 py-2 border">
+            <div class="flex space-x-2 justify-center">
+              {% if u|get_profile_field:'whatsapp_number' %}
+              <a href="{% url 'accounts:send_whatsapp_welcome' u.id %}" target="_blank"
+                class="text-green-600 hover:text-green-700" title="Send WhatsApp Welcome">
+                <i class="fab fa-whatsapp text-lg"></i>
+              </a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="7" class="text-center py-3 text-gray-400 italic">
+            No users found
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    // Search functionality
+    const searchInput = document.getElementById('userSearch');
+    if (searchInput) {
+      searchInput.addEventListener('keyup', function () {
+        const value = this.value.toLowerCase();
+        const rows = document.querySelectorAll("#usersTable tbody tr");
+        rows.forEach(function (row) {
+          const rowText = row.textContent.toLowerCase();
+          row.style.display = rowText.includes(value) ? "" : "none";
+        });
+      });
+    }
+  });
+</script>
+{% endblock %}

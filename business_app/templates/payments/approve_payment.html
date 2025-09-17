@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Approve Payment{% endblock %}
+
+{% block extra_head %}
+<style>
+  body {
+    font-family: 'Poppins', 'Inter', sans-serif;
+    margin: 16px;
+    padding: 16px;
+  }
+  
+  .payment-card {
+    background: white;
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    border: 1px solid #e5e7eb;
+    margin-bottom: 16px;
+  }
+
+  .payment-detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 16px 0;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .payment-detail-row:last-child {
+    border-bottom: none;
+  }
+
+  .payment-label {
+    font-weight: 600;
+    color: #6b7280;
+  }
+
+  .payment-value {
+    font-weight: 600;
+    color: #1f2937;
+  }
+
+  .amount-highlight {
+    font-size: 1.5rem;
+    color: #10b981;
+    font-weight: 700;
+  }
+
+  .job-table {
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    border: 1px solid #e5e7eb;
+  }
+
+  .status-badge {
+    display: inline-block;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .status-pending {
+    background: rgba(245, 158, 11, 0.1);
+    color: #f59e0b;
+    border: 1px solid rgba(245, 158, 11, 0.2);
+  }
+
+  .action-buttons {
+    display: flex;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .btn-action {
+    flex: 1;
+    padding: 16px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    border-radius: 8px;
+  }
+  
+  .btn-primary {
+    background: #9966CC;
+    color: #fff;
+  }
+
+  .btn-primary:hover {
+    background: #7a4da3;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(153, 102, 204, 0.3);
+  }
+  
+  .btn-danger {
+    background: #ef4444;
+    color: #fff;
+  }
+
+  .btn-danger:hover {
+    background: #dc2626;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+  }
+  
+  .dashboard-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid #e5e7eb;
+    text-align: center;
+  }
+
+  .dashboard-table th {
+    background-color: #f3f4f6;
+    color: #9966CC;
+    text-transform: uppercase;
+    font-weight: 600;
+    padding: 0.5rem 1rem;
+  }
+
+  .dashboard-table td {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    color: #374151;
+    border: 1px solid #e5e7eb;
+  }
+
+  .dashboard-table tr:hover {
+    background-color: #f9fafb;
+  }
+</style>
+{% endblock %}
+
+{% block page_content %}
+<div class="p-4">
+  <!-- Header -->
+  <div class="flex flex-col md:flex-row md:justify-between md:items-center mb-6 gap-4">
+    <h2 class="text-2xl font-semibold text-[#9966CC]">
+      <i class="fas fa-check-circle mr-2 text-success"></i>Approve Payment
+    </h2>
+    <a href="{% url 'payments:pending_payments_list' %}" class="text-white bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-blue-300 dark:focus:ring-blue-800 shadow-lg shadow-blue-500/50 dark:shadow-lg dark:shadow-blue-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2 inline-flex items-center">
+      <i class="fas fa-arrow-left mr-2"></i>Back to Pending Payments
+    </a>
+  </div>
+  
+  <!-- Payment Details -->
+  <div class="payment-card">
+    <h4 class="mb-4 text-lg font-semibold">
+      <i class="fas fa-receipt mr-2"></i>Payment Details
+    </h4>
+    
+    <div class="payment-detail-row">
+      <div class="payment-label">Payment ID:</div>
+      <div class="payment-value">#{{ payment.id }}</div>
+    </div>
+    
+    <div class="payment-detail-row">
+      <div class="payment-label">User ID:</div>
+      <div class="payment-value">{{ payment.user_id }}</div>
+    </div>
+    
+    <div class="payment-detail-row">
+      <div class="payment-label">Amount:</div>
+      <div class="amount-highlight">₹{{ payment.amount|floatformat:2 }}</div>
+    </div>
+    
+    <div class="payment-detail-row">
+      <div class="payment-label">Status:</div>
+      <div>
+        <span class="status-badge status-pending">
+          <i class="fas fa-clock mr-1"></i>Pending Approval
+        </span>
+      </div>
+    </div>
+    
+    <div class="payment-detail-row">
+      <div class="payment-label">Recorded By:</div>
+      <div class="payment-value">
+        <div class="flex items-center">
+          <div class="rounded-full bg-[#9966CC] text-white flex items-center justify-center mr-2"
+            style="width: 35px; height: 35px; font-size: 0.9rem;">
+            {{ payment.recorded_by.first_name|first|upper|default:payment.recorded_by.username|first|upper }}
+          </div>
+          <div>
+            {{ payment.recorded_by.get_full_name|default:payment.recorded_by.username }}
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="payment-detail-row">
+      <div class="payment-label">Date Recorded:</div>
+      <div class="payment-value">{{ payment.created_at|date:"M j, Y \a\t g:i A" }}</div>
+    </div>
+  </div>
+  
+  <!-- Jobs Associated with Payment -->
+  {% if payment_jobs %}
+  <div class="payment-card">
+    <h4 class="mb-4 text-lg font-semibold">
+      <i class="fas fa-tasks mr-2"></i>Jobs to Apply Payment To
+    </h4>
+    
+    <div class="job-table">
+      <div class="table-responsive">
+        <table class="dashboard-table mb-0">
+          <thead>
+            <tr>
+              <th>Job No</th>
+              <th>Size</th>
+              <th>Paper</th>
+              <th>Quantity</th>
+              <th>Description</th>
+              <th>Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for payment_job in payment_jobs %}
+            <tr>
+              <td>{{ payment_job.job.job_no|default:"N/A" }}</td>
+              <td>{{ payment_job.job.job_size }}</td>
+              <td>{{ payment_job.job.paper }}</td>
+              <td>{{ payment_job.job.quantity }}</td>
+              <td>{{ payment_job.job.job_details|truncatewords:5 }}</td>
+              <td>₹{{ payment_job.job.bal_amt|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    
+    <div class="mt-3">
+      <small class="text-gray-500">
+        <i class="fas fa-info-circle mr-1"></i>Payment will be applied to these jobs in order until the amount is exhausted.
+      </small>
+    </div>
+  </div>
+  {% else %}
+  <div class="payment-card">
+    <h4 class="mb-4 text-lg font-semibold">
+      <i class="fas fa-info-circle mr-2"></i>Advance Payment
+    </h4>
+    <p class="mb-0">
+      This payment is not linked to any specific jobs and will be recorded as an advance payment for the customer.
+    </p>
+  </div>
+  {% endif %}
+  
+  <!-- Action Buttons -->
+  <form method="post">
+    {% csrf_token %}
+    <div class="action-buttons">
+      <button type="submit" class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 shadow-lg shadow-green-500/50 dark:shadow-lg dark:shadow-green-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+        <i class="fas fa-check-circle mr-2"></i>Approve Payment
+      </button>
+      <a href="{% url 'payments:reject_payment' payment.id %}" class="text-white bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 shadow-lg shadow-red-500/50 dark:shadow-lg dark:shadow-red-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+        <i class="fas fa-times-circle mr-2"></i>Reject Payment
+      </a>
+    </div>
+  </form>
+</div>
+{% endblock %}

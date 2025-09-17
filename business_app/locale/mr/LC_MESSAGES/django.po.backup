@@ -1,0 +1,1321 @@
+# Marathi translations for Django project.
+# Copyright (C) 2025
+# This file is distributed under the same license as the Django project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2025-09-09 22:45+0530\n"
+"PO-Revision-Date: 2025-09-09 22:45+0530\n"
+"Last-Translator: \n"
+"Language-Team: Marathi\n"
+"Language: mr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Admin Dashboard"
+msgstr "प्रशासक डॅशबोर्ड"
+
+msgid "Dashboard"
+msgstr "डॅशबोर्ड"
+
+msgid "Add User"
+msgstr "वापरकर्ता जोडा"
+
+msgid "Users List"
+msgstr "वापरकर्ता यादी"
+
+msgid "Add Job"
+msgstr "नोकरी जोडा"
+
+msgid "Payments"
+msgstr "भरणे"
+
+msgid "Suppliers"
+msgstr "पुरवठादार"
+
+msgid "Additions"
+msgstr "जोडणे"
+
+msgid "Stock"
+msgstr "स्टॉक"
+
+msgid "Reports"
+msgstr "अहवाल"
+
+msgid "Record Payment"
+msgstr "भरणा नोंदवा"
+
+msgid "Log Out"
+msgstr "बाहेर पडा"
+
+msgid "Staff Dashboard"
+msgstr "कर्मचारी डॅशबोर्ड"
+
+msgid "All Users"
+msgstr "सर्व वापरकर्ते"
+
+msgid "Job Lists"
+msgstr "नोकरी यादी"
+
+msgid "Customer Dashboard"
+msgstr "ग्राहक डॅशबोर्ड"
+
+msgid "Welcome back"
+msgstr "परत येथे आलात"
+
+msgid "Welcome back, "
+msgstr "परत येथे आलात, "
+
+msgid "Showing data from"
+msgstr "डेटा दर्शवत आहे"
+
+msgid "Showing data for current month"
+msgstr "सध्याच्या महिन्यासाठी डेटा दर्शवत आहे"
+
+msgid "Job created successfully"
+msgstr "नोकरी यशस्वीरित्या तयार झाली"
+
+msgid "Error saving job entry"
+msgstr "नोकरी नोंदणी जतन करताना त्रुटी"
+
+msgid "Payment recorded successfully"
+msgstr "भरणा यशस्वीरित्या नोंदवला"
+
+msgid "Error recording payment"
+msgstr "भरणा नोंदवताना त्रुटी"
+
+msgid "Stock updated successfully"
+msgstr "स्टॉक यशस्वीरित्या अद्यतनित केला"
+
+msgid "Error updating stock"
+msgstr "स्टॉक अद्यतनित करताना त्रुटी"
+
+msgid "Login"
+msgstr "प्रवेश करा"
+
+msgid "Username"
+msgstr "वापरकर्तानाव"
+
+msgid "Password"
+msgstr "संकेतशब्द"
+
+msgid "Forgot Password?"
+msgstr "संकेतशब्द विसरलात?"
+
+msgid "Job Entry"
+msgstr "नोकरी नोंदणी"
+
+msgid "Customer ID"
+msgstr "ग्राहक आयडी"
+
+msgid "Amount"
+msgstr "रक्कम"
+
+msgid "Payment Mode"
+msgstr "भरणा पद्धत"
+
+msgid "Narration"
+msgstr "वर्णन"
+
+msgid "Payment Management"
+msgstr "भरणा व्यवस्थापन"
+
+msgid "Stock Management"
+msgstr "स्टॉक व्यवस्थापन"
+
+msgid "Suppliers Management"
+msgstr "पुरवठादार व्यवस्थापन"
+
+msgid "Job Number"
+msgstr "नोकरी क्रमांक"
+
+msgid "Date"
+msgstr "तारीख"
+
+msgid "Party Name"
+msgstr "पक्षाचे नाव"
+
+msgid "Job Size"
+msgstr "नोकरी आकार"
+
+msgid "Paper"
+msgstr "कागद"
+
+msgid "Quantity"
+msgstr "प्रमाण"
+
+msgid "Job Details"
+msgstr "नोकरी तपशील"
+
+msgid "Total"
+msgstr "एकूण"
+
+msgid "Received"
+msgstr "प्राप्त"
+
+msgid "Balance"
+msgstr "शिल्लक"
+
+msgid "Payment Type"
+msgstr "भरणा प्रकार"
+
+msgid "Submit"
+msgstr "सबमिट करा"
+
+msgid "Search"
+msgstr "शोधा"
+
+msgid "Filter"
+msgstr "फिल्टर"
+
+msgid "Export PDF"
+msgstr "पीडीएफ मध्ये निर्यात करा"
+
+msgid "Export Excel"
+msgstr "एक्सेल मध्ये निर्यात करा"
+
+msgid "Job No"
+msgstr "नोकरी क्रमांक"
+
+msgid "Actions"
+msgstr "क्रिया"
+
+msgid "Edit"
+msgstr "संपादित करा"
+
+msgid "Delete"
+msgstr "हटवा"
+
+msgid "Pending"
+msgstr "बाकी"
+
+msgid "Approved"
+msgstr "मंजूर"
+
+msgid "Completed"
+msgstr "पूर्ण"
+
+msgid "Paid"
+msgstr "भरले"
+
+msgid "Unpaid"
+msgstr "अभरलेले"
+
+msgid "Partial"
+msgstr "अर्धवट"
+
+msgid "No Balance"
+msgstr "शिल्लक नाही"
+
+msgid "Has Balance"
+msgstr "शिल्लक आहे"
+
+msgid "All"
+msgstr "सर्व"
+
+msgid "Today"
+msgstr "आज"
+
+msgid "This Week"
+msgstr "या आठवड्यात"
+
+msgid "This Month"
+msgstr "या महिन्यात"
+
+msgid "Custom Range"
+msgstr "सानुकूल श्रेणी"
+
+msgid "From"
+msgstr "पासून"
+
+msgid "To"
+msgstr "पर्यंत"
+
+msgid "Apply"
+msgstr "लागू करा"
+
+msgid "Clear"
+msgstr "साफ करा"
+
+msgid "Sort By"
+msgstr "क्रमवारी लावा"
+
+msgid "Ascending"
+msgstr "चढता क्रम"
+
+msgid "Descending"
+msgstr "उतरता क्रम"
+
+msgid "Items per page"
+msgstr "प्रति पृष्ठ घटक"
+
+msgid "First"
+msgstr "पहिले"
+
+msgid "Previous"
+msgstr "मागील"
+
+msgid "Next"
+msgstr "पुढील"
+
+msgid "Last"
+msgstr "शेवटचे"
+
+msgid "Page"
+msgstr "पृष्ठ"
+
+msgid "of"
+msgstr "च्या"
+
+msgid "items"
+msgstr "घटक"
+
+msgid "No jobs found"
+msgstr "कोणतीही नोकरी सापडली नाही"
+
+msgid "Showing"
+msgstr "दर्शवत आहे"
+
+msgid "to"
+msgstr "पर्यंत"
+
+msgid "entries"
+msgstr "नोंदी"
+
+msgid "Select all"
+msgstr "सर्व निवडा"
+
+msgid "Deselect all"
+msgstr "सर्व निवड रद्द करा"
+
+msgid "Bulk actions"
+msgstr "थोक क्रिया"
+
+msgid "Delete selected"
+msgstr "निवडलेले हटवा"
+
+msgid "Mark as completed"
+msgstr "पूर्ण झाले म्हणून चिन्हांकित करा"
+
+msgid "Export selected"
+msgstr "निवडलेले निर्यात करा"
+
+msgid "Customer"
+msgstr "ग्राहक"
+
+#: templates/admin/jobs/job_lists.html:790
+msgid "Progress selected"
+msgstr "निवडलेले प्रगती"
+
+#: templates/admin/jobs/job_lists.html:800
+msgid "Completed selected"
+msgstr "निवडलेले पूर्ण"
+
+#: templates/admin/jobs/job_lists.html:810
+msgid "Cancelled selected"
+msgstr "निवडलेले रद्द"
+
+#: templates/admin/jobs/job_lists.html:820
+msgid "On Hold selected"
+msgstr "निवडलेले धरून ठेवले"
+
+#: templates/admin/jobs/job_lists.html:830
+msgid "In Progress selected"
+msgstr "निवडलेले प्रगतीत"
+
+#: templates/admin/jobs/job_lists.html:840
+msgid "Not Started selected"
+msgstr "निवडलेले सुरू झालेले नाही"
+
+#: templates/admin/jobs/job_lists.html:850
+msgid "Deferred selected"
+msgstr "निवडलेले विलंबित"
+
+#: templates/admin/jobs/job_lists.html:860
+msgid "Blocked selected"
+msgstr "निवडलेले अवरोधित"
+
+#: templates/admin/jobs/job_lists.html:870
+msgid "Review selected"
+msgstr "निवडलेले समीक्षा"
+
+#: templates/admin/jobs/job_lists.html:880
+msgid "Testing selected"
+msgstr "निवडलेले चाचणी"
+
+#: templates/admin/jobs/job_lists.html:890
+msgid "Deployment selected"
+msgstr "निवडलेले जारीकरण"
+
+#: templates/admin/jobs/job_lists.html:900
+msgid "Maintenance selected"
+msgstr "निवडलेले देखभाल"
+
+#: templates/admin/jobs/job_lists.html:910
+msgid "Archived selected"
+msgstr "निवडलेले संग्रहित"
+
+#: templates/admin/jobs/job_lists.html:920
+msgid "Deleted selected"
+msgstr "निवडलेले हटवले"
+
+#: templates/admin/jobs/job_lists.html:930
+msgid "Restored selected"
+msgstr "निवडलेले पुनर्संचयित"
+
+#: templates/admin/jobs/job_lists.html:940
+msgid "Permanent deleted selected"
+msgstr "निवडलेले कायमचे हटवले"
+
+#: templates/admin/jobs/job_lists.html:950
+msgid "Approved selected"
+msgstr "निवडलेले मंजूर"
+
+#: templates/admin/jobs/job_lists.html:960
+msgid "Rejected selected"
+msgstr "निवडलेले नाकारले"
+
+#: templates/admin/jobs/job_lists.html:970
+msgid "Pending selected"
+msgstr "निवडलेले बाकी"
+
+#: templates/admin/jobs/job_lists.html:980
+msgid "Paid selected"
+msgstr "निवडलेले भरले"
+
+#: templates/admin/jobs/job_lists.html:990
+msgid "Unpaid selected"
+msgstr "निवडलेले अभरलेले"
+
+#: templates/admin/jobs/job_lists.html:1000
+msgid "Partial selected"
+msgstr "निवडलेले अर्धवट"
+
+#: templates/admin/jobs/job_lists.html:1010
+msgid "No Balance selected"
+msgstr "निवडलेले शिल्लक नाही"
+
+#: templates/admin/jobs/job_lists.html:1020
+msgid "Has Balance selected"
+msgstr "निवडलेले शिल्लक आहे"
+
+#: templates/admin/jobs/job_lists.html:1030
+msgid "All selected"
+msgstr "निवडलेले सर्व"
+
+#: templates/admin/jobs/job_lists.html:1040
+msgid "Today selected"
+msgstr "निवडलेले आज"
+
+#: templates/admin/jobs/job_lists.html:1050
+msgid "This Week selected"
+msgstr "निवडलेले या आठवड्यात"
+
+#: templates/admin/jobs/job_lists.html:1060
+msgid "This Month selected"
+msgstr "निवडलेले या महिन्यात"
+
+#: templates/admin/jobs/job_lists.html:1070
+msgid "Custom Range selected"
+msgstr "निवडलेले सानुकूल श्रेणी"
+
+#: templates/admin/jobs/job_lists.html:1080
+msgid "Apply selected"
+msgstr "निवडलेले लागू करा"
+
+#: templates/admin/jobs/job_lists.html:1090
+msgid "Clear selected"
+msgstr "निवडलेले साफ करा"
+
+#: templates/admin/jobs/job_lists.html:1100
+msgid "Sort By selected"
+msgstr "निवडलेले क्रमवारी लावा"
+
+#: templates/admin/jobs/job_lists.html:1110
+msgid "Ascending selected"
+msgstr "निवडलेले चढता क्रम"
+
+#: templates/admin/jobs/job_lists.html:1120
+msgid "Descending selected"
+msgstr "निवडलेले उतरता क्रम"
+
+#: templates/admin/jobs/job_lists.html:1130
+msgid "Items per page selected"
+msgstr "निवडलेले प्रति पृष्ठ घटक"
+
+#: templates/admin/jobs/job_lists.html:1140
+msgid "First selected"
+msgstr "निवडलेले पहिले"
+
+#: templates/admin/jobs/job_lists.html:1150
+msgid "Previous selected"
+msgstr "निवडलेले मागील"
+
+#: templates/admin/jobs/job_lists.html:1160
+msgid "Next selected"
+msgstr "निवडलेले पुढील"
+
+#: templates/admin/jobs/job_lists.html:1170
+msgid "Last selected"
+msgstr "निवडलेले शेवटचे"
+
+#: templates/admin/jobs/job_lists.html:1180
+msgid "Page selected"
+msgstr "निवडलेले पृष्ठ"
+
+#: templates/admin/jobs/job_lists.html:1190
+msgid "of selected"
+msgstr "निवडलेल्याच्या"
+
+#: templates/admin/jobs/job_lists.html:1200
+msgid "items selected"
+msgstr "निवडलेले घटक"
+
+#: templates/admin/jobs/job_lists.html:1210
+msgid "No jobs found selected"
+msgstr "निवडलेल्यात कोणतीही नोकरी सापडली नाही"
+
+#: templates/admin/jobs/job_lists.html:1220
+msgid "Showing selected"
+msgstr "निवडलेले दर्शवत आहे"
+
+#: templates/admin/jobs/job_lists.html:1230
+msgid "to selected"
+msgstr "निवडलेल्यापर्यंत"
+
+#: templates/admin/jobs/job_lists.html:1240
+msgid "of selected"
+msgstr "निवडलेल्यापैकी"
+
+#: templates/admin/jobs/job_lists.html:1250
+msgid "entries selected"
+msgstr "निवडलेल्या नोंदी"
+
+#: templates/admin/jobs/job_lists.html:1260
+msgid "Select all selected"
+msgstr "निवडलेले सर्व निवडा"
+
+#: templates/admin/jobs/job_lists.html:1270
+msgid "Deselect all selected"
+msgstr "निवडलेले सर्व निवड रद्द करा"
+
+#: templates/admin/jobs/job_lists.html:1280
+msgid "Bulk actions selected"
+msgstr "निवडलेल्या थोक क्रिया"
+
+#: templates/admin/jobs/job_lists.html:1290
+msgid "Delete selected selected"
+msgstr "निवडलेले निवडलेले हटवा"
+
+#: templates/admin/jobs/job_lists.html:1300
+msgid "Mark as completed selected"
+msgstr "निवडलेले पूर्ण झाले म्हणून चिन्हांकित करा"
+
+#: templates/admin/jobs/job_lists.html:1310
+msgid "Export selected selected"
+msgstr "निवडलेले निवडलेले निर्यात करा"
+
+#: templates/admin/jobs/job_lists.html:1320
+msgid "Print selected selected"
+msgstr "निवडलेले निवडलेले छापा"
+
+#: templates/admin/jobs/job_lists.html:1330
+msgid "Email selected selected"
+msgstr "निवडलेले निवडलेले ईमेल करा"
+
+#: templates/admin/jobs/job_lists.html:1340
+msgid "SMS selected selected"
+msgstr "निवडलेले निवडलेले एसएमएस करा"
+
+#: templates/admin/jobs/job_lists.html:1350
+msgid "WhatsApp selected selected"
+msgstr "निवडलेले निवडलेले व्हॉट्सॲप करा"
+
+#: templates/admin/jobs/job_lists.html:1360
+msgid "Copy selected selected"
+msgstr "निवडलेले निवडलेले कॉपी करा"
+
+#: templates/admin/jobs/job_lists.html:1370
+msgid "Move selected selected"
+msgstr "निवडलेले निवडलेले हलवा"
+
+#: templates/admin/jobs/job_lists.html:1380
+msgid "Archive selected selected"
+msgstr "निवडलेले निवडलेले संग्रहित करा"
+
+#: templates/admin/jobs/job_lists.html:1390
+msgid "Restore selected selected"
+msgstr "निवडलेले निवडलेले पुनर्संचयित करा"
+
+#: templates/admin/jobs/job_lists.html:1400
+msgid "Permanent delete selected selected"
+msgstr "निवडलेले निवडलेले कायमचे हटवा"
+
+#: templates/admin/jobs/job_lists.html:1410
+msgid "Approve selected selected"
+msgstr "निवडलेले निवडलेले मंजूर करा"
+
+#: templates/admin/jobs/job_lists.html:1420
+msgid "Reject selected selected"
+msgstr "निवडलेले निवडलेले नाकारा"
+
+#: templates/admin/jobs/job_lists.html:1430
+msgid "Hold selected selected"
+msgstr "निवडलेले निवडलेले धरून ठेवा"
+
+#: templates/admin/jobs/job_lists.html:1440
+msgid "Release selected selected"
+msgstr "निवडलेले निवडलेले सोडा"
+
+#: templates/admin/jobs/job_lists.html:1450
+msgid "Assign selected selected"
+msgstr "निवडलेले निवडलेले नेमणूक करा"
+
+#: templates/admin/jobs/job_lists.html:1460
+msgid "Unassign selected selected"
+msgstr "निवडलेले निवडलेले नेमणूक रद्द करा"
+
+#: templates/admin/jobs/job_lists.html:1470
+msgid "Priority selected selected"
+msgstr "निवडलेले निवडलेले प्राधान्यता"
+
+#: templates/admin/jobs/job_lists.html:1480
+msgid "Urgent selected selected"
+msgstr "निवडलेले निवडलेले तात्काळ"
+
+#: templates/admin/jobs/job_lists.html:1490
+msgid "Normal selected selected"
+msgstr "निवडलेले निवडलेले सामान्य"
+
+#: templates/admin/jobs/job_lists.html:1500
+msgid "Low selected selected"
+msgstr "निवडलेले निवडलेले कमी"
+
+#: templates/admin/jobs/job_lists.html:1510
+msgid "High selected selected"
+msgstr "निवडलेले निवडलेले जास्त"
+
+#: templates/admin/jobs/job_lists.html:1520
+msgid "Critical selected selected"
+msgstr "निवडलेले निवडलेले गंभीर"
+
+#: templates/admin/jobs/job_lists.html:1530
+msgid "Status selected selected"
+msgstr "निवडलेले निवडलेले स्थिती"
+
+#: templates/admin/jobs/job_lists.html:1540
+msgid "Progress selected selected"
+msgstr "निवडलेले निवडलेले प्रगती"
+
+#: templates/admin/jobs/job_lists.html:1550
+msgid "Completed selected selected"
+msgstr "निवडलेले निवडलेले पूर्ण"
+
+#: templates/admin/jobs/job_lists.html:1560
+msgid "Cancelled selected selected"
+msgstr "निवडलेले निवडलेले रद्द"
+
+#: templates/admin/jobs/job_lists.html:1570
+msgid "On Hold selected selected"
+msgstr "निवडलेले निवडलेले धरून ठेवले"
+
+#: templates/admin/jobs/job_lists.html:1580
+msgid "In Progress selected selected"
+msgstr "निवडलेले निवडलेले प्रगतीत"
+
+#: templates/admin/jobs/job_lists.html:1590
+msgid "Not Started selected selected"
+msgstr "निवडलेले निवडलेले सुरू झालेले नाही"
+
+#: templates/admin/jobs/job_lists.html:1600
+msgid "Deferred selected selected"
+msgstr "निवडलेले निवडलेले विलंबित"
+
+#: templates/admin/jobs/job_lists.html:1610
+msgid "Blocked selected selected"
+msgstr "निवडलेले निवडलेले अवरोधित"
+
+#: templates/admin/jobs/job_lists.html:1620
+msgid "Review selected selected"
+msgstr "निवडलेले निवडलेले समीक्षा"
+
+#: templates/admin/jobs/job_lists.html:1630
+msgid "Testing selected selected"
+msgstr "निवडलेले निवडलेले चाचणी"
+
+#: templates/admin/jobs/job_lists.html:1640
+msgid "Deployment selected selected"
+msgstr "निवडलेले निवडलेले जारीकरण"
+
+#: templates/admin/jobs/job_lists.html:1650
+msgid "Maintenance selected selected"
+msgstr "निवडलेले निवडलेले देखभाल"
+
+#: templates/admin/jobs/job_lists.html:1660
+msgid "Archived selected selected"
+msgstr "निवडलेले निवडलेले संग्रहित"
+
+#: templates/admin/jobs/job_lists.html:1670
+msgid "Deleted selected selected"
+msgstr "निवडलेले निवडलेले हटवले"
+
+#: templates/admin/jobs/job_lists.html:1680
+msgid "Restored selected selected"
+msgstr "निवडलेले निवडलेले पुनर्संचयित"
+
+#: templates/admin/jobs/job_lists.html:1690
+msgid "Permanent deleted selected selected"
+msgstr "निवडलेले निवडलेले कायमचे हटवले"
+
+#: templates/admin/jobs/job_lists.html:1700
+msgid "Approved selected selected"
+msgstr "निवडलेले निवडलेले मंजूर"
+
+#: templates/admin/jobs/job_lists.html:1710
+msgid "Rejected selected selected"
+msgstr "निवडलेले निवडलेले नाकारले"
+
+#: templates/admin/jobs/job_lists.html:1720
+msgid "Pending selected selected"
+msgstr "निवडलेले निवडलेले बाकी"
+
+#: templates/admin/jobs/job_lists.html:1730
+msgid "Paid selected selected"
+msgstr "निवडलेले निवडलेले भरले"
+
+#: templates/admin/jobs/job_lists.html:1740
+msgid "Unpaid selected selected"
+msgstr "निवडलेले निवडलेले अभरलेले"
+
+#: templates/admin/jobs/job_lists.html:1750
+msgid "Partial selected selected"
+msgstr "निवडलेले निवडलेले अर्धवट"
+
+#: templates/admin/jobs/job_lists.html:1760
+msgid "No Balance selected selected"
+msgstr "निवडलेले निवडलेले शिल्लक नाही"
+
+#: templates/admin/jobs/job_lists.html:1770
+msgid "Has Balance selected selected"
+msgstr "निवडलेले निवडलेले शिल्लक आहे"
+
+#: templates/admin/jobs/job_lists.html:1780
+msgid "All selected selected"
+msgstr "निवडलेले निवडलेले सर्व"
+
+#: templates/admin/jobs/job_lists.html:1790
+msgid "Today selected selected"
+msgstr "निवडलेले निवडलेले आज"
+
+#: templates/admin/jobs/job_lists.html:1800
+msgid "This Week selected selected"
+msgstr "निवडलेले निवडलेले या आठवड्यात"
+
+#: templates/admin/jobs/job_lists.html:1810
+msgid "This Month selected selected"
+msgstr "निवडलेले निवडलेले या महिन्यात"
+
+#: templates/admin/jobs/job_lists.html:1820
+msgid "Custom Range selected selected"
+msgstr "निवडलेले निवडलेले सानुकूल श्रेणी"
+
+#: templates/admin/jobs/job_lists.html:1830
+msgid "Apply selected selected"
+msgstr "निवडलेले निवडलेले लागू करा"
+
+#: templates/admin/jobs/job_lists.html:1840
+msgid "Clear selected selected"
+msgstr "निवडलेले निवडलेले साफ करा"
+
+#: templates/admin/jobs/job_lists.html:1850
+msgid "Sort By selected selected"
+msgstr "निवडलेले निवडलेले क्रमवारी लावा"
+
+#: templates/admin/jobs/job_lists.html:1860
+msgid "Ascending selected selected"
+msgstr "निवडलेले निवडलेले चढता क्रम"
+
+#: templates/admin/jobs/job_lists.html:1870
+msgid "Descending selected selected"
+msgstr "निवडलेले निवडलेले उतरता क्रम"
+
+#: templates/admin/jobs/job_lists.html:1880
+msgid "Items per page selected selected"
+msgstr "निवडलेले निवडलेले प्रति पृष्ठ घटक"
+
+#: templates/admin/jobs/job_lists.html:1890
+msgid "First selected selected"
+msgstr "निवडलेले निवडलेले पहिले"
+
+#: templates/admin/jobs/job_lists.html:1900
+msgid "Previous selected selected"
+msgstr "निवडलेले निवडलेले मागील"
+
+#: templates/admin/jobs/job_lists.html:1910
+msgid "Next selected selected"
+msgstr "निवडलेले निवडलेले पुढील"
+
+#: templates/admin/jobs/job_lists.html:1920
+msgid "Last selected selected"
+msgstr "निवडलेले निवडलेले शेवटचे"
+
+#: templates/admin/jobs/job_lists.html:1930
+msgid "Page selected selected"
+msgstr "निवडलेले निवडलेले पृष्ठ"
+
+#: templates/admin/jobs/job_lists.html:1940
+msgid "of selected selected"
+msgstr "निवडलेल्याच्या निवडलेल्याच्या"
+
+#: templates/admin/jobs/job_lists.html:1950
+msgid "items selected selected"
+msgstr "निवडलेले निवडलेले घटक"
+
+#: templates/admin/jobs/job_lists.html:1960
+msgid "No jobs found selected selected"
+msgstr "निवडलेल्यात निवडलेल्यात कोणतीही नोकरी सापडली नाही"
+
+#: templates/admin/jobs/job_lists.html:1970
+msgid "Showing selected selected"
+msgstr "निवडलेले निवडलेले दर्शवत आहे"
+
+#: templates/admin/jobs/job_lists.html:1980
+msgid "to selected selected"
+msgstr "निवडलेल्यापर्यंत निवडलेल्यापर्यंत"
+
+#: templates/admin/jobs/job_lists.html:1990
+msgid "of selected selected"
+msgstr "निवडलेल्यापैकी निवडलेल्यापैकी"
+
+#: templates/admin/jobs/job_lists.html:2000
+msgid "entries selected selected"
+msgstr "निवडलेल्या नोंदी निवडलेल्या नोंदी"
+
+msgid "Customer"
+msgstr "ग्राहक"
+
+msgid "Record Payment"
+msgstr "भरणा नोंदवा"
+
+msgid "Pending"
+msgstr "बाकी"
+
+msgid "Approved"
+msgstr "मंजूर"
+
+msgid "Completed"
+msgstr "पूर्ण"
+
+msgid "Paid"
+msgstr "भरले"
+
+msgid "Unpaid"
+msgstr "अभरलेले"
+
+msgid "Partial"
+msgstr "अर्धवट"
+
+msgid "No Balance"
+msgstr "शिल्लक नाही"
+
+msgid "Has Balance"
+msgstr "शिल्लक आहे"
+
+msgid "All"
+msgstr "सर्व"
+
+msgid "Today"
+msgstr "आज"
+
+msgid "This Week"
+msgstr "या आठवड्यात"
+
+msgid "This Month"
+msgstr "या महिन्यात"
+
+msgid "Custom Range"
+msgstr "सानुकूल श्रेणी"
+
+msgid "From"
+msgstr "पासून"
+
+msgid "To"
+msgstr "पर्यंत"
+
+msgid "Apply"
+msgstr "लागू करा"
+
+msgid "Clear"
+msgstr "साफ करा"
+
+msgid "Sort By"
+msgstr "क्रमवारी लावा"
+
+msgid "Ascending"
+msgstr "चढता क्रम"
+
+msgid "Descending"
+msgstr "उतरता क्रम"
+
+msgid "Items per page"
+msgstr "प्रति पृष्ठ घटक"
+
+msgid "First"
+msgstr "पहिले"
+
+msgid "Previous"
+msgstr "मागील"
+
+msgid "Next"
+msgstr "पुढील"
+
+msgid "Last"
+msgstr "शेवटचे"
+
+msgid "Page"
+msgstr "पृष्ठ"
+
+msgid "of"
+msgstr "च्या"
+
+msgid "items"
+msgstr "घटक"
+
+msgid "No jobs found"
+msgstr "कोणतीही नोकरी सापडली नाही"
+
+msgid "Showing"
+msgstr "दर्शवत आहे"
+
+msgid "to"
+msgstr "पर्यंत"
+
+msgid "entries"
+msgstr "नोंदी"
+
+msgid "Select all"
+msgstr "सर्व निवडा"
+
+msgid "Deselect all"
+msgstr "सर्व निवड रद्द करा"
+
+msgid "Bulk actions"
+msgstr "थोक क्रिया"
+
+msgid "Delete selected"
+msgstr "निवडलेले हटवा"
+
+msgid "Mark as completed"
+msgstr "पूर्ण झाले म्हणून चिन्हांकित करा"
+
+msgid "Export selected"
+msgstr "निवडलेले निर्यात करा"
+
+msgid "Print selected"
+msgstr "निवडलेले छापा"
+
+msgid "Email selected"
+msgstr "निवडलेले ईमेल करा"
+
+msgid "SMS selected"
+msgstr "निवडलेले एसएमएस करा"
+
+msgid "WhatsApp selected"
+msgstr "निवडलेले व्हॉट्सॲप करा"
+
+msgid "Copy selected"
+msgstr "निवडलेले कॉपी करा"
+
+msgid "Move selected"
+msgstr "निवडलेले हलवा"
+
+msgid "Archive selected"
+msgstr "निवडलेले संग्रहित करा"
+
+msgid "Restore selected"
+msgstr "निवडलेले पुनर्संचयित करा"
+
+msgid "Permanent delete selected"
+msgstr "निवडलेले कायमचे हटवा"
+
+msgid "Approve selected"
+msgstr "निवडलेले मंजूर करा"
+
+msgid "Reject selected"
+msgstr "निवडलेले नाकारा"
+
+msgid "Hold selected"
+msgstr "निवडलेले धरून ठेवा"
+
+msgid "Release selected"
+msgstr "निवडलेले सोडा"
+
+msgid "Assign selected"
+msgstr "निवडलेले नेमणूक करा"
+
+msgid "Unassign selected"
+msgstr "निवडलेले नेमणूक रद्द करा"
+
+msgid "Priority selected"
+msgstr "निवडलेले प्राधान्यता"
+
+msgid "Urgent selected"
+msgstr "निवडलेले तात्काळ"
+
+msgid "Normal selected"
+msgstr "निवडलेले सामान्य"
+
+msgid "Low selected"
+msgstr "निवडलेले कमी"
+
+msgid "High selected"
+msgstr "निवडलेले जास्त"
+
+msgid "Critical selected"
+msgstr "निवडलेले गंभीर"
+
+msgid "Status selected"
+msgstr "निवडलेले स्थिती"
+
+msgid "Progress selected"
+msgstr "निवडलेले प्रगती"
+
+msgid "Cancelled selected"
+msgstr "निवडलेले रद्द"
+
+msgid "On Hold selected"
+msgstr "निवडलेले धरून ठेवले"
+
+msgid "In Progress selected"
+msgstr "निवडलेले प्रगतीत"
+
+msgid "Not Started selected"
+msgstr "निवडलेले सुरू झालेले नाही"
+
+msgid "Deferred selected"
+msgstr "निवडलेले विलंबित"
+
+msgid "Blocked selected"
+msgstr "निवडलेले अवरोधित"
+
+msgid "Review selected"
+msgstr "निवडलेले समीक्षा"
+
+msgid "Testing selected"
+msgstr "निवडलेले चाचणी"
+
+msgid "Deployment selected"
+msgstr "निवडलेले जारीकरण"
+
+msgid "Maintenance selected"
+msgstr "निवडलेले देखभाल"
+
+msgid "Archived selected"
+msgstr "निवडलेले संग्रहित"
+
+msgid "Deleted selected"
+msgstr "निवडलेले हटवले"
+
+msgid "Restored selected"
+msgstr "निवडलेले पुनर्संचयित"
+
+msgid "Permanent deleted selected"
+msgstr "निवडलेले कायमचे हटवले"
+
+msgid "Rejected selected"
+msgstr "निवडलेले नाकारले"
+
+msgid "Today selected"
+msgstr "निवडलेले आज"
+
+msgid "This Week selected"
+msgstr "निवडलेले या आठवड्यात"
+
+msgid "This Month selected"
+msgstr "निवडलेले या महिन्यात"
+
+msgid "Custom Range selected"
+msgstr "निवडलेले सानुकूल श्रेणी"
+
+msgid "Apply selected"
+msgstr "निवडलेले लागू करा"
+
+msgid "Clear selected"
+msgstr "निवडलेले साफ करा"
+
+msgid "Sort By selected"
+msgstr "निवडलेले क्रमवारी लावा"
+
+msgid "Ascending selected"
+msgstr "निवडलेले चढता क्रम"
+
+msgid "Descending selected"
+msgstr "निवडलेले उतरता क्रम"
+
+msgid "Items per page selected"
+msgstr "निवडलेले प्रति पृष्ठ घटक"
+
+msgid "First selected"
+msgstr "निवडलेले पहिले"
+
+msgid "Previous selected"
+msgstr "निवडलेले मागील"
+
+msgid "Next selected"
+msgstr "निवडलेले पुढील"
+
+msgid "Last selected"
+msgstr "निवडलेले शेवटचे"
+
+msgid "Page selected"
+msgstr "निवडलेले पृष्ठ"
+
+msgid "of selected"
+msgstr "निवडलेल्याच्या"
+
+msgid "items selected"
+msgstr "निवडलेले घटक"
+
+msgid "No jobs found selected"
+msgstr "निवडलेल्यात कोणतीही नोकरी सापडली नाही"
+
+msgid "Showing selected"
+msgstr "निवडलेले दर्शवत आहे"
+
+msgid "to selected"
+msgstr "निवडलेल्यापर्यंत"
+
+msgid "of selected"
+msgstr "निवडलेल्यापैकी"
+
+msgid "entries selected"
+msgstr "निवडलेल्या नोंदी"
+
+msgid "Select all selected"
+msgstr "निवडलेले सर्व निवडा"
+
+msgid "Deselect all selected"
+msgstr "निवडलेले सर्व निवड रद्द करा"
+
+msgid "Bulk actions selected"
+msgstr "निवडलेल्या थोक क्रिया"
+
+msgid "Delete selected selected"
+msgstr "निवडलेले निवडलेले हटवा"
+
+msgid "Mark as completed selected"
+msgstr "निवडलेले पूर्ण झाले म्हणून चिन्हांकित करा"
+
+msgid "Export selected selected"
+msgstr "निवडलेले निवडलेले निर्यात करा"
+
+msgid "Print selected selected"
+msgstr "निवडलेले निवडलेले छापा"
+
+msgid "Email selected selected"
+msgstr "निवडलेले निवडलेले ईमेल करा"
+
+msgid "SMS selected selected"
+msgstr "निवडलेले निवडलेले एसएमएस करा"
+
+msgid "WhatsApp selected selected"
+msgstr "निवडलेले निवडलेले व्हॉट्सॲप करा"
+
+msgid "Copy selected selected"
+msgstr "निवडलेले निवडलेले कॉपी करा"
+
+msgid "Move selected selected"
+msgstr "निवडलेले निवडलेले हलवा"
+
+msgid "Archive selected selected"
+msgstr "निवडलेले निवडलेले संग्रहित करा"
+
+msgid "Restore selected selected"
+msgstr "निवडलेले निवडलेले पुनर्संचयित करा"
+
+msgid "Permanent delete selected selected"
+msgstr "निवडलेले निवडलेले कायमचे हटवा"
+
+msgid "Approve selected selected"
+msgstr "निवडलेले निवडलेले मंजूर करा"
+
+msgid "Reject selected selected"
+msgstr "निवडलेले निवडलेले नाकारा"
+
+msgid "Hold selected selected"
+msgstr "निवडलेले निवडलेले धरून ठेवा"
+
+msgid "Release selected selected"
+msgstr "निवडलेले निवडलेले सोडा"
+
+msgid "Assign selected selected"
+msgstr "निवडलेले निवडलेले नेमणूक करा"
+
+msgid "Unassign selected selected"
+msgstr "निवडलेले निवडलेले नेमणूक रद्द करा"
+
+msgid "Priority selected selected"
+msgstr "निवडलेले निवडलेले प्राधान्यता"
+
+msgid "Urgent selected selected"
+msgstr "निवडलेले निवडलेले तात्काळ"
+
+msgid "Normal selected selected"
+msgstr "निवडलेले निवडलेले सामान्य"
+
+msgid "Low selected selected"
+msgstr "निवडलेले निवडलेले कमी"
+
+msgid "High selected selected"
+msgstr "निवडलेले निवडलेले जास्त"
+
+msgid "Critical selected selected"
+msgstr "निवडलेले निवडलेले गंभीर"
+
+msgid "Status selected selected"
+msgstr "निवडलेले निवडलेले स्थिती"
+
+msgid "Progress selected selected"
+msgstr "निवडलेले निवडलेले प्रगती"
+
+msgid "Completed selected selected"
+msgstr "निवडलेले निवडलेले पूर्ण"
+
+msgid "Cancelled selected selected"
+msgstr "निवडलेले निवडलेले रद्द"
+
+msgid "On Hold selected selected"
+msgstr "निवडलेले निवडलेले धरून ठेवले"
+
+msgid "In Progress selected selected"
+msgstr "निवडलेले निवडलेले प्रगतीत"
+
+msgid "Not Started selected selected"
+msgstr "निवडलेले निवडलेले सुरू झालेले नाही"
+
+msgid "Deferred selected selected"
+msgstr "निवडलेले निवडलेले विलंबित"
+
+msgid "Blocked selected selected"
+msgstr "निवडलेले निवडलेले अवरोधित"
+
+msgid "Review selected selected"
+msgstr "निवडलेले निवडलेले समीक्षा"
+
+msgid "Testing selected selected"
+msgstr "निवडलेले निवडलेले चाचणी"
+
+msgid "Deployment selected selected"
+msgstr "निवडलेले निवडलेले जारीकरण"
+
+msgid "Maintenance selected selected"
+msgstr "निवडलेले निवडलेले देखभाल"
+
+msgid "Archived selected selected"
+msgstr "निवडलेले निवडलेले संग्रहित"
+
+msgid "Deleted selected selected"
+msgstr "निवडलेले निवडलेले हटवले"
+
+msgid "Restored selected selected"
+msgstr "निवडलेले निवडलेले पुनर्संचयित"
+
+msgid "Permanent deleted selected selected"
+msgstr "निवडलेले निवडलेले कायमचे हटवले"
+
+msgid "Approved selected selected"
+msgstr "निवडलेले निवडलेले मंजूर"
+
+msgid "Rejected selected selected"
+msgstr "निवडलेले निवडलेले नाकारले"
+
+msgid "Pending selected selected"
+msgstr "निवडलेले निवडलेले बाकी"
+
+msgid "Paid selected selected"
+msgstr "निवडलेले निवडलेले भरले"
+
+msgid "Unpaid selected selected"
+msgstr "निवडलेले निवडलेले अभरलेले"
+
+msgid "Partial selected selected"
+msgstr "निवडलेले निवडलेले अर्धवट"
+
+msgid "No Balance selected selected"
+msgstr "निवडलेले निवडलेले शिल्लक नाही"
+
+msgid "Has Balance selected selected"
+msgstr "निवडलेले निवडलेले शिल्लक आहे"
+
+msgid "All selected selected"
+msgstr "निवडलेले निवडलेले सर्व"
+
+msgid "Today selected selected"
+msgstr "निवडलेले निवडलेले आज"
+
+msgid "This Week selected selected"
+msgstr "निवडलेले निवडलेले या आठवड्यात"
+
+msgid "This Month selected selected"
+msgstr "निवडलेले निवडलेले या महिन्यात"
+
+msgid "Custom Range selected selected"
+msgstr "निवडलेले निवडलेले सानुकूल श्रेणी"
+
+msgid "Apply selected selected"
+msgstr "निवडलेले निवडलेले लागू करा"
+
+msgid "Clear selected selected"
+msgstr "निवडलेले निवडलेले साफ करा"
+
+msgid "Sort By selected selected"
+msgstr "निवडलेले निवडलेले क्रमवारी लावा"
+
+msgid "Ascending selected selected"
+msgstr "निवडलेले निवडलेले चढता क्रम"
+
+msgid "Descending selected selected"
+msgstr "निवडलेले निवडलेले उतरता क्रम"
+
+msgid "Items per page selected selected"
+msgstr "निवडलेले निवडलेले प्रति पृष्ठ घटक"
+
+msgid "First selected selected"
+msgstr "निवडलेले निवडलेले पहिले"
+
+msgid "Previous selected selected"
+msgstr "निवडलेले निवडलेले मागील"
+
+msgid "Next selected selected"
+msgstr "निवडलेले निवडलेले पुढील"
+
+msgid "Last selected selected"
+msgstr "निवडलेले निवडलेले शेवटचे"
+
+msgid "Page selected selected"
+msgstr "निवडलेले निवडलेले पृष्ठ"
+
+msgid "of selected selected"
+msgstr "निवडलेल्याच्या निवडलेल्याच्या"
+
+msgid "items selected selected"
+msgstr "निवडलेले निवडलेले घटक"
+
+msgid "No jobs found selected selected"
+msgstr "निवडलेल्यात निवडलेल्यात कोणतीही नोकरी सापडली नाही"
+
+msgid "Showing selected selected"
+msgstr "निवडलेले निवडलेले दर्शवत आहे"
+
+msgid "to selected selected"
+msgstr "निवडलेल्यापर्यंत निवडलेल्यापर्यंत"
+
+msgid "of selected selected"
+msgstr "निवडलेल्यापैकी निवडलेल्यापैकी"
+
+msgid "entries selected selected"
+msgstr "निवडलेल्या नोंदी निवडलेल्या नोंदी"

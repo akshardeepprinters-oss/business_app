@@ -1,0 +1,276 @@
+{% extends "dashboards/base_customer.html" %}
+{% load static %}
+
+{% block title %}My Jobs{% endblock %}
+
+{% block extra_head %}
+<style>
+  body {
+    background: linear-gradient(135deg, #f0f7ff 0%, #e6f0ff 100%);
+    min-height: 100vh;
+  }
+  
+  .dashboard-card {
+    background: white;
+    border-radius: 0.75rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  
+  .stat-card {
+    background: white;
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    border: 1px solid;
+  }
+  
+  .btn-customer {
+    background: linear-gradient(to right, #0F52BA, #1d4ed8, #2563eb);
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    box-shadow: 0 4px 6px -1px rgba(15, 82, 186, 0.3), 0 2px 4px -1px rgba(15, 82, 186, 0.2);
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+  }
+  
+  .btn-customer:hover {
+    background: linear-gradient(to right, #1d4ed8, #2563eb, #3b82f6);
+    box-shadow: 0 6px 10px -1px rgba(15, 82, 186, 0.4), 0 4px 6px -1px rgba(15, 82, 186, 0.3);
+  }
+  
+  .toggle-container {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  
+  .toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 50px;
+    height: 24px;
+  }
+  
+  .toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  
+  .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #ccc;
+    transition: .4s;
+    border-radius: 24px;
+  }
+  
+  .slider:before {
+    position: absolute;
+    content: "";
+    height: 16px;
+    width: 16px;
+    left: 4px;
+    bottom: 4px;
+    background-color: white;
+    transition: .4s;
+    border-radius: 50%;
+  }
+  
+  input:checked + .slider {
+    background-color: #0F52BA;
+  }
+  
+  input:checked + .slider:before {
+    transform: translateX(26px);
+  }
+  
+  .table-header {
+    background-color: #f9fafb;
+  }
+  
+  .table-header th {
+    padding: 0.75rem 1rem;
+    text-align: center;
+    font-weight: 600;
+    color: #0F52BA;
+    text-transform: uppercase;
+    font-size: 0.875rem;
+  }
+  
+  .table-row:hover {
+    background-color: #f9fafb;
+    transition: background-color 0.15s;
+  }
+  
+  .table-row td {
+    padding: 0.75rem 1rem;
+    text-align: center;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  
+  .table-row.paid {
+    display: none;
+  }
+  
+  .table-row.paid.show-paid {
+    display: table-row;
+  }
+  
+
+</style>
+{% endblock %}
+
+{% block page_content %}
+  <!-- Header Card -->
+  <div class="dashboard-card">
+    <div class="flex flex-col md:flex-row md:justify-between md:items-center mb-6 gap-4">
+      <h2 class="text-2xl font-semibold text-primary">My Jobs</h2>
+      <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+        
+        <!-- Hide Paid Jobs Toggle -->
+        <div class="toggle-container">
+          <span class="text-sm text-gray-700">Hide Paid Jobs</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="hidePaidJobs" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <a href="{% url 'payments:customer_payment_history' customer_id=user.username %}" 
+           class="btn-customer">
+          <i class="fas fa-history mr-2"></i>
+          Payment History
+        </a>
+        
+
+      </div>
+    </div>
+
+    <!-- Summary Box -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+      <div class="stat-card border-blue-200">
+        <div class="flex items-center">
+          <div class="rounded-full bg-blue-100 p-3 mr-4">
+            <i class="fas fa-wallet text-blue-600 text-xl"></i>
+          </div>
+          <div>
+            <p class="text-blue-800 text-sm font-medium">Total Balance (एकूण बाकी)</p>
+            <p class="text-blue-900 text-2xl font-bold">₹{{ total_balance|floatformat:2 }}</p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="stat-card border-green-200">
+        <div class="flex items-center">
+          <div class="rounded-full bg-green-100 p-3 mr-4">
+            <i class="fas fa-money-bill-wave text-green-600 text-xl"></i>
+          </div>
+          <div>
+            <p class="text-green-800 text-sm font-medium">Last Payment (शेवटचे जमा)</p>
+            <p class="text-green-900 text-2xl font-bold">₹{{ recent_payment_amount|floatformat:2 }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Jobs Table -->
+        <table class="w-full border border-gray-200 text-center" id="jobsTable">
+          <thead class="table-header">
+            <tr>
+              <th class="px-4 py-3 text-center font-semibold text-primary uppercase text-sm">
+Date
+              </th>
+              <th class="px-4 py-3 text-center font-semibold text-primary uppercase text-sm">
+Job Size
+              </th>
+              <th class="px-4 py-3 text-center font-semibold text-primary uppercase text-sm">
+Paper
+              </th>
+              <th class="px-4 py-3 text-center font-semibold text-primary uppercase text-sm">
+Quantity
+              </th>
+              <th class="px-4 py-3 text-center font-semibold text-primary uppercase text-sm">
+Total
+              </th>
+              <th class="px-4 py-3 text-center font-semibold text-primary uppercase text-sm">
+Received (जमा)
+              </th>
+              <th class="px-4 py-3 text-center font-semibold text-primary uppercase text-sm">
+Balance (बाकी)
+              </th>
+              <th class="px-4 py-3 text-center font-semibold text-primary uppercase text-sm">
+Description
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200">
+            {% if jobs %}
+              {% for job in jobs %}
+              <tr class="table-row {% if job.bal_amt <= 0 %}paid{% endif %}" 
+                  data-balance="{{ job.bal_amt }}">
+                <td class="px-4 py-3">{{ job.date|date:"M d, Y" }}</td>
+                <td class="px-4 py-3">{{ job.job_size }}</td>
+                <td class="px-4 py-3">{{ job.paper }}</td>
+                <td class="px-4 py-3">{{ job.quantity }}</td>
+                <td class="px-4 py-3">₹{{ job.total|floatformat:2 }}</td>
+                <td class="px-4 py-3 text-green-600">₹{{ job.received|floatformat:2 }}</td>
+                <td class="px-4 py-3 {% if job.bal_amt > 0 %}text-red-600{% else %}text-green-600{% endif %}">₹{{ job.bal_amt|floatformat:2 }}</td>
+                <td class="px-4 py-3">{{ job.job_details }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+            <tr>
+              <td colspan="8" class="px-4 py-12 text-center">
+                <div class="text-gray-500 text-lg">No jobs found</div>
+                <div class="text-gray-400 text-sm mt-2">Your job history will appear here</div>
+              </td>
+            </tr>
+            {% endif %}
+          </tbody>
+        </table>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    // Hide Paid Jobs Toggle Functionality
+    const hidePaidToggle = document.getElementById('hidePaidJobs');
+    const paidRows = document.querySelectorAll('.table-row.paid');
+    
+    if (hidePaidToggle) {
+      // Check for saved preference
+      const hidePaidJobs = localStorage.getItem('hidePaidJobs') === 'true';
+      hidePaidToggle.checked = hidePaidJobs;
+      
+      // Apply initial state
+      togglePaidJobsVisibility(!hidePaidJobs);
+      
+      // Add event listener
+      hidePaidToggle.addEventListener('change', function() {
+        const showPaid = !this.checked;
+        togglePaidJobsVisibility(showPaid);
+        localStorage.setItem('hidePaidJobs', this.checked);
+      });
+    }
+    
+    function togglePaidJobsVisibility(showPaid) {
+      paidRows.forEach(row => {
+        if (showPaid) {
+          row.classList.add('show-paid');
+        } else {
+          row.classList.remove('show-paid');
+        }
+      });
+    }
+    
+
+  });
+</script>
+{% endblock %}

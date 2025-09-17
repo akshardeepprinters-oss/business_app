@@ -1,0 +1,421 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Job Lists{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/job_lists.css' %}" rel="stylesheet">
+<style>
+  :root {
+    --primary: #9966CC;
+  }
+</style>
+{% endblock %}
+
+{% block page_content %}
+    <h2 class="text-3xl font-bold text-[#9966CC]">Job Lists</h2>
+    
+    <!-- Bulk delete form -->
+    <form id="bulkDeleteForm" action="/jobs/bulk-delete-jobs/" method="POST">
+      {% csrf_token %}
+      <div id="selectedJobIds"></div>
+    </form>
+
+    <!-- Filter Section -->
+    <form method="get" class="bg-gray-50 p-6 rounded-lg shadow-soft mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4 mb-4 items-end">
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium text-gray-700 mb-2">Search</label>
+          <input type="text" name="search" value="{{ search }}" placeholder="Job No., Party Name, Details..."
+            class="w-full px-4 py-2.5 text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary h-11 shadow-soft">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Date From</label>
+          <input type="date" name="date_from" value="{{ date_from }}"
+            class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary h-11 shadow-soft">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Date To</label>
+          <input type="date" name="date_to" value="{{ date_to }}"
+            class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary h-11 shadow-soft">
+        </div>
+
+        <!-- All Action Buttons Aligned to Extreme Right -->
+        <div class="flex space-x-2 items-end justify-end ml-auto">
+          <button onclick="exportToPDF()" title="Export PDF"
+            class="text-white bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 shadow-lg shadow-red-500/50 dark:shadow-lg dark:shadow-red-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            <i class="fas fa-file-pdf text-lg"></i>
+          </button>
+          <button onclick="exportToExcel()" title="Export Excel"
+            class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 shadow-lg shadow-green-500/50 dark:shadow-lg dark:shadow-green-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            <i class="fas fa-file-excel text-lg"></i>
+          </button>
+          <button type="button" onclick="sendBulkWhatsApp()" title="Send Selected via WhatsApp"
+            class="text-white bg-gradient-to-r from-cyan-400 via-cyan-500 to-cyan-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-cyan-300 dark:focus:ring-cyan-800 shadow-lg shadow-cyan-500/50 dark:shadow-lg dark:shadow-cyan-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            <i class="fab fa-whatsapp text-lg"></i>
+          </button>
+          <button type="button" onclick="submitBulkDelete()" title="Delete Selected"
+            class="text-white bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 shadow-lg shadow-red-500/50 dark:shadow-lg dark:shadow-red-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            <i class="fas fa-trash text-lg"></i>
+          </button>
+          <a href="{% url 'jobs:recycle_bin' %}" title="Recycle Bin"
+            class="text-white bg-gradient-to-r from-orange-400 via-orange-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 shadow-lg shadow-red-500/50 dark:shadow-lg dark:shadow-red-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            <i class="fas fa-trash-restore text-lg"></i>
+          </a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 mb-4 items-end">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Payment Type</label>
+          <select name="payment_type"
+            class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary h-11 shadow-soft">
+            <option value="">All Payment Types</option>
+            {% for type in payment_types %}
+            <option value="{{ type }}" {% if type == payment_type %}selected{% endif %}>{{ type }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Payment Status</label>
+          <select name="payment_status"
+            class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary h-11 shadow-soft">
+            <option value="">All Payments</option>
+            <option value="paid" {% if payment_status == 'paid' %}selected{% endif %}>Fully Paid</option>
+            <option value="partial" {% if payment_status == 'partial' %}selected{% endif %}>Partially Paid</option>
+            <option value="unpaid" {% if payment_status == 'unpaid' %}selected{% endif %}>Unpaid</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Balance Status</label>
+          <select name="balance_status"
+            class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary h-11 shadow-soft">
+            <option value="">All Balances</option>
+            <option value="has_balance" {% if balance_status == 'has_balance' %}selected{% endif %}>Has Balance</option>
+            <option value="no_balance" {% if balance_status == 'no_balance' %}selected{% endif %}>No Balance</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Job Size</label>
+          <select name="job_size"
+            class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary h-11 shadow-soft">
+            <option value="">All Job Sizes</option>
+            {% for size in job_sizes %}
+            <option value="{{ size }}" {% if size == selected_job_size %}selected{% endif %}>{{ size }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        
+        <div class="filter-group flex space-x-2">
+          <button type="submit" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            <i class="fas fa-search mr-2"></i>Filter
+          </button>
+          <a href="{% url 'jobs:job_lists' %}" class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            <i class="fas fa-times mr-2"></i>Clear
+          </a>
+        </div>
+        
+        <div class="action-section">
+          <a href="{% url 'jobs:job_entry' %}" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            <i class="fas fa-plus mr-2"></i>Add Job
+          </a>
+        </div>
+      </div>
+    </form>
+
+    <!-- Jobs Table -->
+    <div class="bg-white rounded-xl shadow-soft overflow-hidden">
+      <div class="table-responsive overflow-x-auto">
+        <table class="w-full">
+          <thead class="bg-gray-100">
+            <tr>
+              <th class="px-4 py-3 text-center w-12">
+                <input type="checkbox" id="selectAll" onclick="toggleAllCheckboxes(this)"
+                  class="rounded border-gray-300 text-primary focus:ring-primary h-4 w-4 shadow-soft">
+              </th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:bg-gray-50 transition-colors duration-150 sortable-header"
+                data-sort-field="job_no">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Job No.</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-job_no"></i>
+                </div>
+              </th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:bg-gray-50 transition-colors duration-150 sortable-header"
+                data-sort-field="date">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Date</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-date"></i>
+                </div>
+              </th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:bg-gray-50 transition-colors duration-150 sortable-header fit-content"
+                data-sort-field="party_name">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Press Name</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-party_name"></i>
+                </div>
+              </th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:bg-gray-50 transition-colors duration-150 sortable-header fit-content"
+                data-sort-field="job_size">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Job Size</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-job_size"></i>
+                </div>
+              </th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:bg-gray-50 transition-colors duration-150 sortable-header"
+                data-sort-field="paper">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Paper</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-paper"></i>
+                </div>
+              </th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:bg-gray-50 transition-colors duration-150 sortable-header"
+                data-sort-field="quantity">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Quantity</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-quantity"></i>
+                </div>
+              </th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:bg-gray-50 transition-colors duration-150 sortable-header"
+                data-sort-field="total">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Total</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-total"></i>
+                </div>
+              </th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:bg-gray-50 transition-colors duration-150 sortable-header"
+                data-sort-field="received">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Received</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-received"></i>
+                </div>
+              </th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:bg-gray-50 transition-colors duration-150 sortable-header"
+                data-sort-field="bal_amt">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Balance</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-bal_amt"></i>
+                </div>
+              </th>
+              <th class="px-4 py-3 text-left cursor-pointer hover:bg-gray-50 transition-colors duration-150 sortable-header"
+                data-sort-field="payment_type">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Payment</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-payment_type"></i>
+                </div>
+              </th>
+              <th class="px-4 py-3 text-left">
+                <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Description</span>
+              </th>
+              <th class="px-4 py-3 text-left">
+                <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200">
+            {% for job in jobs %}
+            <tr class="job-row hover:bg-gray-50 transition-colors duration-150" data-job-id="{{ job.id }}">
+              <td class="text-center px-4 py-3 w-12">
+                <input type="checkbox" name="job_ids" value="{{ job.id }}"
+                  class="job-checkbox rounded border-gray-300 text-primary focus:ring-primary h-4 w-4 shadow-soft"
+                  form="bulkDeleteForm">
+              </td>
+              <td class="px-4 py-3 text-sm font-medium text-gray-900">
+                {% if job.job_no %}
+                  {% if job.approval_status == "Pending" %}
+                  <span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs font-semibold">{{ job.job_no }}</span>
+                  {% else %}
+                  <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-semibold">{{ job.job_no }}</span>
+                  {% endif %}
+                {% else %}
+                <span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs">No Number</span>
+                {% endif %}
+              </td>
+              <td class="px-4 py-3 text-sm text-gray-500">
+                {{ job.date|date:"M d, Y" }}
+              </td>
+              <td class="px-4 py-3 text-sm font-medium text-gray-900 fit-content">
+                {{ job.party_name }}
+              </td>
+              <td class="px-4 py-3 text-sm text-gray-500 fit-content">
+                {{ job.job_size }}
+              </td>
+              <td class="px-4 py-3 text-sm text-gray-500">
+                {{ job.paper|truncatechars:15 }}
+              </td>
+              <td class="px-4 py-3 text-sm text-gray-500">
+                {{ job.quantity }}
+              </td>
+              <td class="px-4 py-3 text-sm font-medium text-gray-900">
+                ₹{{ job.total|floatformat:0 }}
+              </td>
+              <td class="px-4 py-3 text-sm text-green-600 font-medium">
+                ₹{{ job.received|floatformat:0 }}
+              </td>
+              <td
+                class="px-4 py-3 text-sm {% if job.bal_amt > 0 %}text-red-600{% else %}text-green-600{% endif %} font-medium">
+                ₹{{ job.bal_amt|floatformat:0 }}
+              </td>
+              <td class="px-4 py-3">
+                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full 
+                    {% if job.payment_type == 'CREDIT' %}bg-red-100 text-red-800
+                    {% elif job.payment_type == 'RECIEVED' or job.payment_type == 'RECEIVED' %}bg-green-100 text-green-800
+                    {% else %}bg-blue-100 text-blue-800{% endif %}">
+                  {{ job.payment_type }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-sm text-gray-500">
+                {{ job.job_details|truncatechars:50 }}
+              </td>
+              <td class="px-4 py-3 text-sm text-gray-500">
+                <div class="flex space-x-2">
+                  {% if job.approval_status == "Pending" %}
+                  <!-- Edit button for pending jobs -->
+                  <a href="{% url 'jobs:edit_job' job.id %}" 
+                     class="text-blue-500 hover:text-blue-600 transition-colors h-8 w-8 flex items-center justify-center rounded-lg shadow-soft hover:shadow-soft-md bg-white"
+                     title="Edit Pending Job">
+                    <i class="fas fa-edit text-sm"></i>
+                  </a>
+                  {% else %}
+                  <!-- Regular action buttons for approved jobs -->
+                  <button onclick="editJob({{ job.id }})"
+                    class="text-blue-500 hover:text-blue-600 transition-colors h-8 w-8 flex items-center justify-center rounded-lg shadow-soft hover:shadow-soft-md bg-white">
+                    <i class="fas fa-edit text-sm"></i>
+                  </button>
+                  <form action="/jobs/delete-job/{{ job.id }}/" method="POST" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit"
+                      class="text-red-500 hover:text-red-600 transition-colors h-8 w-8 flex items-center justify-center rounded-lg shadow-soft hover:shadow-soft-md bg-white"
+                      title="Delete {{ job.job_no|default:'Unnamed Job' }}"
+                      aria-label="Delete job {{ job.job_no|default:'Unnamed Job' }}"
+                      onclick="return confirm('Are you sure you want to delete {{ job.job_no|default:'Unnamed Job' }} for {{ job.party_name }}?')">
+                      <i class="fas fa-trash text-sm"></i>
+                    </button>
+                  </form>
+                  {% if job.payment_type != 'RECEIVED' and job.payment_type != 'RECIEVED' %}
+                  <button
+                    onclick="togglePaymentStatus({{ job.id }}, '{{ job.job_no|default:'Unnamed Job' }}', '{{ job.party_name }}')"
+                    class="text-yellow-500 hover:text-yellow-600 transition-colors h-8 w-8 flex items-center justify-center rounded-lg shadow-soft hover:shadow-soft-md bg-white"
+                    title="Mark as Received">
+                    <i class="fas fa-toggle-off text-sm"></i>
+                  </button>
+                  {% endif %}
+                  <button onclick="sendWhatsApp({{ job.id }})"
+                    class="text-green-500 hover:text-green-600 transition-colors h-8 w-8 flex items-center justify-center rounded-lg shadow-soft hover:shadow-soft-md bg-white"
+                    title="Send via WhatsApp">
+                    <i class="fab fa-whatsapp text-sm"></i>
+                  </button>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="13" class="text-center py-12">
+                <i class="fas fa-file-alt text-gray-300 text-5xl mb-4"></i>
+                <h3 class="text-xl font-medium text-gray-700 mb-2">No job entries found</h3>
+                <p class="text-gray-500 mb-4">
+                  {% if search or date_from or date_to or payment_type or selected_job_size %}
+                  No jobs match your current filters. Try adjusting your search criteria.
+                  {% else %}
+                  There are no job entries in the system yet.
+                  {% endif %}
+                </p>
+                <a href="{% url 'jobs:job_entry' %}"
+                  class="bg-primary hover:bg-purple-700 text-white px-4 py-2.5 rounded-lg shadow-soft hover:shadow-soft-md transition-all duration-200 flex items-center justify-center w-48 mx-auto">
+                  <i class="fas fa-plus mr-2"></i>Create First Job
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+<!-- Job Details Modal -->
+<div id="jobDetailsModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+  <div class="flex items-center justify-center min-h-screen px-4">
+    <div class="bg-white rounded-lg max-w-4xl w-full max-h-90vh overflow-y-auto">
+      <div class="p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-medium text-gray-900">Job Details</h3>
+          <button onclick="closeJobDetailsModal()" class="text-gray-400 hover:text-gray-600">
+            <i class="fas fa-times text-xl"></i>
+          </button>
+        </div>
+        <div id="jobDetailsContent">
+          <!-- Job details will be loaded here -->
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Deletion Confirmation Modal -->
+<div id="deleteConfirmationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+  <div class="flex items-center justify-center min-h-screen px-4">
+    <div class="bg-white rounded-lg max-w-md w-full">
+      <div class="p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-medium text-gray-900">Confirm Deletion</h3>
+          <button onclick="closeDeleteModal()" class="text-gray-400 hover:text-gray-600">
+            <i class="fas fa-times text-xl"></i>
+          </button>
+        </div>
+        <div id="deleteModalContent">
+          <!-- Confirmation content will be loaded here -->
+        </div>
+        <div class="mt-6 flex justify-end space-x-3">
+          <button type="button" onclick="closeDeleteModal()"
+            class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors">
+            <i class="fas fa-times mr-1"></i>Cancel
+          </button>
+          <button type="button" id="confirmDeleteBtn" onclick="performDelete(currentDeleteTarget.id)"
+            class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors flex items-center">
+            <i class="fas fa-trash mr-1"></i>Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Delete Confirmation Modal -->
+<div id="bulkDeleteConfirmationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+  <div class="flex items-center justify-center min-h-screen px-4">
+    <div class="bg-white rounded-lg max-w-md w-full">
+      <div class="p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-medium text-gray-900">Confirm Bulk Deletion</h3>
+          <button onclick="closeBulkDeleteModal()" class="text-gray-400 hover:text-gray-600">
+            <i class="fas fa-times text-xl"></i>
+          </button>
+        </div>
+        <div id="bulkDeleteModalContent">
+          <!-- Confirmation content will be loaded here -->
+        </div>
+        <div class="mt-6 flex justify-end space-x-3">
+          <button type="button"
+            onclick="document.getElementById('bulkDeleteConfirmationModal').classList.add('hidden');"
+            class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors">
+            <i class="fas fa-times mr-1"></i>Cancel
+          </button>
+          <button type="button" id="confirmBulkDeleteBtn"
+            onclick="performBulkDeleteDirect(currentBulkDeleteTargets.map(item => item.id))"
+            class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors flex items-center">
+            <i class="fas fa-trash mr-1"></i>Delete Selected
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/job_lists.js' %}"></script>
+{% endblock %}

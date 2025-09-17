@@ -1,0 +1,281 @@
+/* Modern Django Admin Dashboard */
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    background: #f1f5f9 !important;
+    margin: 0 !important;
+}
+
+/* Header */
+#header {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%) !important;
+    border-bottom: none !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1) !important;
+    padding: 1rem 2rem !important;
+}
+
+#branding h1, #branding h1 a {
+    color: white !important;
+    font-weight: 700 !important;
+    font-size: 1.5rem !important;
+    text-decoration: none !important;
+}
+
+#user-tools {
+    color: white !important;
+    float: right !important;
+}
+
+#user-tools a {
+    color: white !important;
+    text-decoration: none !important;
+    margin-left: 1rem !important;
+}
+
+/* Content */
+#content {
+    padding: 2rem !important;
+    background: #f1f5f9 !important;
+    min-height: calc(100vh - 80px) !important;
+}
+
+/* Dashboard Layout */
+.admin-dashboard {
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+.welcome-container {
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    color: white;
+    padding: 3rem 2rem;
+    border-radius: 16px;
+    text-align: center;
+    margin-bottom: 2rem;
+    box-shadow: 0 10px 30px rgba(59, 130, 246, 0.3);
+}
+
+.welcome-container h1 {
+    font-size: 2.5rem;
+    font-weight: 800;
+    margin: 0 0 0.5rem 0;
+}
+
+.welcome-container i {
+    margin-right: 1rem;
+    font-size: 2.5rem;
+}
+
+.welcome-container p {
+    font-size: 1.2rem;
+    opacity: 0.9;
+    margin: 0;
+}
+
+/* Stats Grid */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 3rem;
+}
+
+.stat-card {
+    background: white;
+    padding: 2rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    transition: transform 0.2s, box-shadow 0.2s;
+    border-left: 4px solid;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+}
+
+.stat-card.users { border-left-color: #10b981; }
+.stat-card.groups { border-left-color: #f59e0b; }
+.stat-card.jobs { border-left-color: #3b82f6; }
+.stat-card.payments { border-left-color: #ef4444; }
+
+.stat-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    color: white;
+}
+
+.users .stat-icon { background: #10b981; }
+.groups .stat-icon { background: #f59e0b; }
+.jobs .stat-icon { background: #3b82f6; }
+.payments .stat-icon { background: #ef4444; }
+
+.stat-info h3 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 0 0 0.25rem 0;
+    color: #1f2937;
+}
+
+.stat-info p {
+    color: #6b7280;
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+/* Apps Grid */
+.apps-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    gap: 2rem;
+}
+
+.app-container {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.app-container:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+}
+
+.app-header {
+    padding: 1.5rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: white;
+    font-weight: 600;
+}
+
+.app-accounts .app-header { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+.app-auth .app-header { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
+.app-jobs .app-header { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
+.app-management .app-header { background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); }
+.app-payments .app-header { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
+.app-sites .app-header { background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%); }
+
+.app-header i {
+    font-size: 1.5rem;
+}
+
+.app-header h2 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.models-list {
+    padding: 1rem;
+}
+
+.model-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem;
+    border-radius: 8px;
+    margin-bottom: 0.5rem;
+    transition: background-color 0.2s;
+}
+
+.model-item:hover {
+    background: #f8fafc;
+}
+
+.model-info strong {
+    display: block;
+    color: #1f2937;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.model-info small {
+    color: #6b7280;
+    font-size: 0.8rem;
+}
+
+.model-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.btn-view, .btn-add {
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 0.875rem;
+    transition: all 0.2s;
+}
+
+.btn-view {
+    background: #e5e7eb;
+    color: #374151;
+}
+
+.btn-view:hover {
+    background: #d1d5db;
+    color: #1f2937;
+}
+
+.btn-add {
+    background: #10b981;
+    color: white;
+}
+
+.btn-add:hover {
+    background: #059669;
+    transform: translateY(-1px);
+}
+
+/* Sidebar */
+#nav-sidebar {
+    background: white !important;
+    border-right: 1px solid #e5e7eb !important;
+    box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05) !important;
+}
+
+#nav-sidebar a {
+    color: #374151 !important;
+    padding: 0.75rem 1rem !important;
+    border-radius: 6px !important;
+    margin: 0.25rem 0.5rem !important;
+    transition: all 0.2s !important;
+    text-decoration: none !important;
+}
+
+#nav-sidebar a:hover {
+    background: #f3f4f6 !important;
+    color: #1f2937 !important;
+}
+
+/* Breadcrumbs */
+.breadcrumbs {
+    background: white !important;
+    padding: 1rem 1.5rem !important;
+    border-radius: 8px !important;
+    margin-bottom: 1.5rem !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+    border: none !important;
+}
+
+.breadcrumbs a {
+    color: #3b82f6 !important;
+    text-decoration: none !important;
+}
+
+.breadcrumbs a:hover {
+    color: #1d4ed8 !important;
+}

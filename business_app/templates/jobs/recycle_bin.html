@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Recycle Bin - Jobs{% endblock %}
+
+{% block extra_head %}
+<style>
+  body {
+    font-family: 'Poppins', 'Inter', sans-serif;
+    margin: 16px;
+    padding: 16px;
+  }
+</style>
+<link rel="stylesheet" href="{% static 'css/recycle_bin.css' %}">
+{% endblock %}
+
+{% block page_content %}
+<div class="p-4">
+  <!-- Include CSRF token for form submissions -->
+  {% csrf_token %}
+  <div class="bg-white rounded-xl shadow-sm p-4">
+    <!-- Header Section -->
+    <div class="flex flex-col md:flex-row md:justify-between md:items-center mb-6 gap-4">
+      <div class="flex items-center space-x-4">
+        <i class="fas fa-trash-restore text-4xl text-orange-600"></i>
+        <div>
+          <h1 class="text-2xl font-semibold text-[#9966CC]">Job Recycle Bin</h1>
+          <p class="text-gray-600">Manage deleted jobs and restore accounts</p>
+        </div>
+      </div>
+      <a href="{% url 'jobs:job_lists' %}" class="text-white bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-blue-300 dark:focus:ring-blue-800 shadow-lg shadow-blue-500/50 dark:shadow-lg dark:shadow-blue-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2 inline-flex items-center">
+        <i class="fas fa-arrow-left mr-2"></i>
+        Back to Jobs
+      </a>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center">
+          <div class="p-3 rounded-full bg-orange-100 text-orange-600">
+            <i class="fas fa-trash text-xl"></i>
+          </div>
+          <div class="ml-4">
+            <p class="text-gray-600 text-sm">Total Deleted</p>
+            <p class="text-2xl font-bold text-gray-900">{{ total_deleted }}</p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center">
+          <div class="p-3 rounded-full bg-blue-100 text-blue-600">
+            <i class="fas fa-clock text-xl"></i>
+          </div>
+          <div class="ml-4">
+            <p class="text-gray-600 text-sm">Recent (7 days)</p>
+            <p class="text-2xl font-bold text-gray-900">{{ recent_deleted }}</p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="flex items-center">
+          <div class="p-3 rounded-full bg-green-100 text-green-600">
+            <i class="fas fa-undo text-xl"></i>
+          </div>
+          <div class="ml-4">
+            <p class="text-gray-600 text-sm">Selected</p>
+            <p class="text-2xl font-bold text-gray-900" id="selectedCount">0</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Bar -->
+    {% if deleted_jobs %}
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
+        <div class="flex items-center space-x-4">
+          <label class="flex items-center space-x-2">
+            <input type="checkbox" id="selectAll" class="rounded border-gray-300 text-orange-600 focus:border-orange-500 focus:ring focus:ring-orange-500 focus:ring-opacity-50">
+            <span class="text-sm font-medium text-gray-700">Select All</span>
+          </label>
+          <span class="text-sm text-gray-500" id="selectionInfo">No items selected</span>
+        </div>
+        
+        <div class="flex items-center space-x-3">
+          <form id="bulkRestoreForm" method="POST" action="{% url 'jobs:bulk_restore_jobs' %}">
+            {% csrf_token %}
+            <div id="restoreJobIds"></div>
+            <button type="button" id="bulkRestoreBtn" disabled
+                    class="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors">
+              <i class="fas fa-undo mr-2"></i>
+              Restore Selected
+            </button>
+          </form>
+          
+          <form id="bulkDeleteForm" method="POST" action="{% url 'jobs:bulk_permanent_delete_jobs' %}">
+            {% csrf_token %}
+            <div id="deleteJobIds"></div>
+            <button type="button" id="bulkDeleteBtn" disabled
+                    class="inline-flex items-center px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors">
+              <i class="fas fa-trash-alt mr-2"></i>
+              Delete
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Jobs Table -->
+    {% if deleted_jobs %}
+    <div class="bg-white rounded-lg shadow-md overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200" id="deletedJobsTable">
+          <thead class="bg-gray-50">
+            <tr>
+              <th scope="col" class="w-12 px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <span class="sr-only">Select</span>
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Job No.
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Date
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Party Name
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Job Size
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Paper
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Total
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Payment
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Deleted Date
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody class="bg-white divide-y divide-gray-200">
+            {% for job in deleted_jobs %}
+            <tr class="hover:bg-gray-50" data-job-id="{{ job.id }}">
+              <td class="px-6 py-4 whitespace-nowrap">
+                <input type="checkbox" class="job-checkbox rounded border-gray-300 text-orange-600 focus:border-orange-500 focus:ring focus:ring-orange-500 focus:ring-opacity-50" 
+                       value="{{ job.id }}" data-party-name="{{ job.party_name|escapejs }}" data-job-id="{{ job.id }}">
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap">
+                <div class="text-sm font-medium text-gray-900">
+                  {{ job.job_no|default:"N/A" }}
+                </div>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap">
+                <div class="text-sm text-gray-900">{{ job.date|date:"M d, Y" }}</div>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap">
+                <div class="text-sm font-medium text-gray-900">{{ job.party_name|truncatechars:20 }}</div>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                {{ job.job_size }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                {{ job.paper|truncatechars:15 }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                ₹{{ job.total|floatformat:0 }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap">
+                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full 
+                  {% if job.payment_type == 'CREDIT' %}bg-red-100 text-red-800
+                  {% elif job.payment_type == 'RECIEVED' or job.payment_type == 'RECEIVED' %}bg-green-100 text-green-800
+                  {% else %}bg-blue-100 text-blue-800{% endif %}">
+                  {{ job.payment_type }}
+                </span>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                <div class="flex flex-col">
+                  <span>{{ job.deleted_at|date:"M d, Y" }}</span>
+                  <span class="text-xs">{{ job.deleted_at|time:"g:i A" }}</span>
+                </div>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                <form method="POST" action="{% url 'jobs:restore_job' job.id %}" class="inline-block">
+                  {% csrf_token %}
+                  <button type="submit" 
+                          class="inline-flex items-center px-3 py-1 bg-green-600 text-white text-xs rounded-md hover:bg-green-700 transition-colors">
+                    <i class="fas fa-undo mr-1"></i>
+                    Restore
+                  </button>
+                </form>
+                
+                <form method="POST" action="{% url 'jobs:permanent_delete_job' job.id %}" class="inline-block">
+                  {% csrf_token %}
+                  <button type="submit" 
+                          class="inline-flex items-center px-3 py-1 bg-red-600 text-white text-xs rounded-md hover:bg-red-700 transition-colors"
+                          onclick="return confirm('Are you sure you want to permanently delete this job? This action cannot be undone!')">
+                    <i class="fas fa-trash-alt mr-1"></i>
+                    Delete
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+    <!-- Empty State -->
+    <div class="bg-white rounded-lg shadow-md">
+      <div class="text-center py-16">
+        <div class="w-20 h-20 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center">
+          <i class="fas fa-trash text-3xl text-gray-400"></i>
+        </div>
+        <h3 class="text-xl font-medium text-gray-900 mb-2">No Deleted Jobs</h3>
+        <p class="text-gray-500 mb-6">The recycle bin is empty. All jobs are active or have been permanently removed.</p>
+        <a href="{% url 'jobs:job_lists' %}" class="text-white bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-blue-300 dark:focus:ring-blue-800 shadow-lg shadow-blue-500/50 dark:shadow-lg dark:shadow-blue-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2 inline-flex items-center">
+          <i class="fas fa-list mr-2"></i>
+          View All Jobs
+        </a>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Loading Modal -->
+<div id="loadingModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+  <div class="flex items-center justify-center min-h-screen">
+    <div class="bg-white rounded-lg p-6 max-w-sm mx-auto">
+      <div class="flex items-center space-x-3">
+        <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-orange-600"></div>
+        <span class="text-gray-700">Processing...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirmation Modals -->
+<div id="restoreConfirmationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+  <div class="flex items-center justify-center min-h-screen px-4">
+    <div class="bg-white rounded-lg max-w-md w-full">
+      <div class="p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-medium text-gray-900">Confirm Restoration</h3>
+          <button onclick="closeRestoreModal()" class="text-gray-400 hover:text-gray-600">
+            <i class="fas fa-times text-xl"></i>
+          </button>
+        </div>
+        <div id="restoreModalContent">
+          <!-- Confirmation content will be loaded here -->
+        </div>
+        <div class="mt-6 flex justify-end space-x-3">
+          <button onclick="closeRestoreModal()" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+            Cancel
+          </button>
+          <button id="confirmRestoreBtn" class="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700">
+            Restore
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="deleteConfirmationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+  <div class="flex items-center justify-center min-h-screen px-4">
+    <div class="bg-white rounded-lg max-w-md w-full">
+      <div class="p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-medium text-gray-900">Confirm Permanent Deletion</h3>
+          <button onclick="closeDeleteModal()" class="text-gray-400 hover:text-gray-600">
+            <i class="fas fa-times text-xl"></i>
+          </button>
+        </div>
+        <div id="deleteModalContent">
+          <!-- Confirmation content will be loaded here -->
+        </div>
+        <div class="mt-6 flex justify-end space-x-3">
+          <button onclick="closeDeleteModal()" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+            Cancel
+          </button>
+          <button id="confirmDeleteBtn" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/recycle_bin.js' %}"></script>
+{% endblock %}

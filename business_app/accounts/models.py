@@ -1,0 +1,169 @@
+# accounts/models.py
+
+from django.conf import settings
+from django.contrib.auth.models import AbstractUser, Group, Permission
+from django.db import models
+from django.utils import timezone
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+from django.contrib.auth import get_user_model
+import uuid
+
+# Define choices first
+STAFF_TYPES = (
+    ("Manager", "Manager"),
+    ("Accountant", "Accountant"),
+    ("Operator", "Operator"),
+    ("Helper", "Helper"),
+)
+
+CUSTOMER_TYPES = (
+    ("Credit", "Credit"),
+    ("Short Credit", "Short Credit"),
+    ("Temporary", "Temporary"),
+    ("Received", "Received"),
+)
+
+# Use your custom User model instead of Django's built-in
+class User(AbstractUser):
+    is_deleted = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    # Fix reverse accessor clashes
+    groups = models.ManyToManyField(
+        Group,
+        verbose_name='groups',
+        blank=True,
+        help_text='The groups this user belongs to.',
+        related_name="custom_user_groups",
+        related_query_name="user",
+    )
+    user_permissions = models.ManyToManyField(
+        Permission,
+        verbose_name='user permissions',
+        blank=True,
+        help_text='Specific permissions for this user.',
+        related_name="custom_user_permissions",
+        related_query_name="user",
+    )
+
+    def delete(self, using=None, keep_parents=False):
+        """Soft delete by default"""
+        self.is_deleted = True
+        self.deleted_at = timezone.now()
+        self.save()
+
+    def hard_delete(self):
+        """Actual database deletion - permanently removes user from database"""
+        # Delete related profiles first to avoid foreign key constraints
+        if hasattr(self, 'customer_profile') and self.customer_profile:
+            self.customer_profile.delete()
+        if hasattr(self, 'account_profile') and self.account_profile:
+            self.account_profile.delete()
+        
+        # Perform actual database deletion
+        super().delete()
+
+    class Meta:
+        swappable = 'AUTH_USER_MODEL'
+
+class Profile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="account_profile"
+    )
+    whatsapp_number = models.CharField(max_length=20, blank=True, null=True)
+    press_name = models.CharField(max_length=100, blank=True, null=True)
+    raw_password = models.CharField(max_length=100, blank=True, null=True)
+    staff_type = models.CharField(max_length=20, choices=STAFF_TYPES, blank=True, null=True)
+    
+    def __str__(self):
+        return f"{self.user.username} Profile"
+
+class CustomerProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="customer_profile"
+    )
+    customer_id = models.CharField(max_length=20, unique=True, blank=True, null=True)
+    whatsapp_number = models.CharField(max_length=15, blank=True, null=True)
+    press_name = models.CharField(max_length=100, blank=True, null=True)
+    raw_password = models.CharField(max_length=100, blank=True, null=True)
+    customer_type = models.CharField(max_length=20, choices=CUSTOMER_TYPES, blank=True, null=True)
+    balance = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, help_text="Customer's current balance")
+
+    def __str__(self):
+        return f"{self.user.username} Customer Profile"
+    
+    def save(self, *args, **kwargs):
+        # Check if this is a new profile without customer_id
+        if not self.customer_id:
+            # This profile doesn't have an ID yet, so save it first to get an ID
+            is_new = self.pk is None
+            
+            # If this is a new profile, save it first to get an ID
+            if is_new:
+                super().save(*args, **kwargs)
+                
+                # Now generate customer_id based on the count of existing customers
+                customer_count = CustomerProfile.objects.count()
+                self.customer_id = f"CUST{customer_count:03d}"
+                
+                # Update username to match customer_id
+                self.user.username = self.customer_id
+                self.user.save()
+                
+                # Save again with the new customer_id
+                return super().save(update_fields=['customer_id'])
+            else:
+                # For existing profiles without customer_id, generate based on count
+                customer_count = CustomerProfile.objects.count()
+                self.customer_id = f"CUST{customer_count:03d}"
+        
+        # Always sync username with customer_id
+        if self.customer_id and self.user.username != self.customer_id:
+            self.user.username = self.customer_id
+            self.user.save()
+        
+        # Regular save for updates
+        return super().save(*args, **kwargs)
+
+class DeletedUser(models.Model):
+    original_id = models.IntegerField(default=0)
+    username = models.CharField(max_length=150, default='deleted_user')
+    email = models.EmailField(default='deleted@example.com')
+    first_name = models.CharField(max_length=30, default='Deleted')
+    last_name = models.CharField(max_length=150, default='User')
+    whatsapp_number = models.CharField(max_length=20, blank=True, null=True)
+    press_name = models.CharField(max_length=100, blank=True, null=True)
+    raw_password = models.CharField(max_length=100, blank=True, null=True)
+    date_joined = models.DateTimeField(default=timezone.now)
+    deleted_at = models.DateTimeField(auto_now_add=True)
+    deleted_reason = models.TextField(blank=True, null=True)
+    unique_deleted_id = models.CharField(max_length=50, unique=True, default=uuid.uuid4)
+    role = models.CharField(max_length=50, blank=True, null=True)
+    
+    # Additional profile fields for complete restoration
+    customer_id = models.CharField(max_length=20, blank=True, null=True)
+    customer_type = models.CharField(max_length=20, blank=True, null=True)
+    staff_type = models.CharField(max_length=20, blank=True, null=True)
+    
+    def __str__(self):
+        return f"{self.username} (deleted)"
+
+# Signals
+@receiver(post_save, sender=User)
+def create_user_profiles(sender, instance, created, **kwargs):
+    """
+    Ensure every newly created User has a corresponding profile.
+    This signal now creates the appropriate profile based on the user's group.
+    """
+    if created:
+        if instance.is_superuser or instance.groups.filter(name="Staff").exists() or instance.groups.filter(name="Admin").exists():
+            Profile.objects.get_or_create(user=instance)
+        else: # Default to CustomerProfile
+            # Create customer profile with proper sequential ID
+            customer_profile, _ = CustomerProfile.objects.get_or_create(user=instance)
+            # The unique customer_id will be generated in the CustomerProfile save method

@@ -1,0 +1,627 @@
+{% extends "dashboards/base_staff.html" %}
+{% load static %}
+{% block title %}Job Lists{% endblock %}
+
+{% block page_content %}
+<div class="container mx-auto px-4 py-8">
+  <div class="max-w-full mx-auto">
+    <!-- Header Section -->
+    <div class="bg-white rounded-xl shadow-sm p-4 mb-6">
+      <div class="flex justify-between items-center mb-6">
+        <div>
+          <h2 class="staff-page-heading">
+            <i class="fas fa-list mr-2"></i>Job Lists
+          </h2>
+          <p class="text-gray-600 mt-1">Total: {{ total_jobs }} job{{ total_jobs|pluralize }}</p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <a href="{% url 'jobs:job_entry_staff' %}"
+            class="bg-[#50C878] hover:bg-[#3da864] text-white rounded-lg px-4 py-2 transition-colors h-11 flex items-center">
+            <i class="fas fa-plus mr-2"></i>Add Job
+          </a>
+        </div>
+      </div>
+
+      <!-- Filter Section -->
+      <form method="get" class="bg-gray-50 p-6 rounded-lg">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4 mb-4 items-end">
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Search</label>
+            <input type="text" name="search" value="{{ search }}" placeholder="Job No., Party Name, Details..."
+              class="w-full px-4 py-2.5 text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#50C878] focus:border-[#50C878] h-11">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Date From</label>
+            <input type="date" name="date_from" value="{{ date_from }}"
+              class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#50C878] h-11">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Date To</label>
+            <input type="date" name="date_to" value="{{ date_to }}"
+              class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#50C878] h-11">
+          </div>
+
+          <div class="flex space-x-1 items-end justify-end ml-auto">
+            <button type="button" onclick="submitBulkMarkCompleted()" title="Mark Selected as Completed"
+              class="text-green-600 hover:text-green-700 transition-colors disabled:text-gray-400 disabled:cursor-not-allowed flex items-center justify-center h-11 w-11">
+              <i class="fas fa-check-circle text-lg"></i>
+            </button>
+            <button type="button" onclick="submitBulkDelete()" title="Delete Selected"
+              class="text-red-600 hover:text-red-700 transition-colors disabled:text-gray-400 disabled:cursor-not-allowed flex items-center justify-center h-11 w-11">
+              <i class="fas fa-trash text-lg"></i>
+            </button>
+            <a href="{% url 'accounts:staff_dashboard' %}" title="Dashboard"
+              class="text-green-600 hover:text-green-700 transition-colors flex items-center justify-center h-11 w-11">
+              <i class="fas fa-arrow-left text-lg"></i>
+            </a>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 mb-4 items-end">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Payment Type</label>
+            <select name="payment_type"
+              class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#50C878] h-11">
+              <option value="">All Payment Types</option>
+              {% for type in payment_types %}
+              <option value="{{ type }}" {% if type == payment_type %}selected{% endif %}>{{ type }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Job Size</label>
+            <select name="job_size"
+              class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#50C878] h-11">
+              <option value="">All Job Sizes</option>
+              {% for size in job_sizes %}
+              <option value="{{ size }}" {% if size == selected_job_size %}selected{% endif %}>{{ size }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="flex items-end space-x-2">
+            <button type="submit"
+              class="bg-[#50C878] hover:bg-[#3da864] text-white rounded-lg px-4 py-2 transition-colors h-11 flex items-center">
+              <i class="fas fa-search mr-2"></i>Filter
+            </button>
+            <a href="{% url 'jobs:job_lists_staff' %}"
+              class="bg-gray-500 text-white px-4 py-2.5 rounded-lg hover:bg-gray-600 transition-colors h-11 flex items-center">
+              <i class="fas fa-times mr-2"></i>Clear
+            </a>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Jobs Table -->
+    <div class="bg-white rounded-xl shadow-sm p-4">
+
+      {% if jobs %}
+      <div class="overflow-x-auto">
+        <table class="w-full border text-center">
+          <thead class="bg-gray-100 text-[#50C878] uppercase font-medium">
+            <tr>
+              <th class="px-4 py-2 w-12">
+                <input type="checkbox" id="selectAll" onclick="toggleAllCheckboxes(this)"
+                  class="rounded border-gray-300 text-[#50C878] focus:ring-[#50C878] h-5 w-5">
+              </th>
+              <th
+                class="px-4 py-2 cursor-pointer hover:bg-gray-200 transition-colors sortable-header"
+                data-sort-field="job_no">
+                <div class="flex items-center justify-between">
+                  <span>Job No.</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-job_no"></i>
+                </div>
+              </th>
+              <th
+                class="px-4 py-2 cursor-pointer hover:bg-gray-200 transition-colors sortable-header"
+                data-sort-field="date">
+                <div class="flex items-center justify-between">
+                  <span>Date</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-date"></i>
+                </div>
+              </th>
+              <th
+                class="px-4 py-2 cursor-pointer hover:bg-gray-200 transition-colors sortable-header"
+                data-sort-field="party_name">
+                <div class="flex items-center justify-between">
+                  <span>Press Name</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-party_name"></i>
+                </div>
+              </th>
+              <th
+                class="px-4 py-2 cursor-pointer hover:bg-gray-200 transition-colors sortable-header"
+                data-sort-field="job_size">
+                <div class="flex items-center justify-between">
+                  <span>Job Size</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-job_size"></i>
+                </div>
+              </th>
+              <th
+                class="px-4 py-2 cursor-pointer hover:bg-gray-200 transition-colors sortable-header"
+                data-sort-field="paper">
+                <div class="flex items-center justify-between">
+                  <span>Paper</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-paper"></i>
+                </div>
+              </th>
+              <th
+                class="px-4 py-2 cursor-pointer hover:bg-gray-200 transition-colors sortable-header"
+                data-sort-field="quantity">
+                <div class="flex items-center justify-between">
+                  <span>Quantity</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-quantity"></i>
+                </div>
+              </th>
+              <th
+                class="px-4 py-2 cursor-pointer hover:bg-gray-200 transition-colors sortable-header"
+                data-sort-field="total">
+                <div class="flex items-center justify-between">
+                  <span>Total</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-total"></i>
+                </div>
+              </th>
+              <th
+                class="px-4 py-2 cursor-pointer hover:bg-gray-200 transition-colors sortable-header"
+                data-sort-field="payment_type">
+                <div class="flex items-center justify-between">
+                  <span>Payment</span>
+                  <i class="fas fa-sort text-gray-400 sort-icon" id="sort-payment_type"></i>
+                </div>
+              </th>
+              <th class="px-4 py-2">
+                Description
+              </th>
+              <th class="px-4 py-2">
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody class="bg-white">
+            {% for job in jobs %}
+            <tr class="hover:bg-gray-50 job-row" data-job-id="{{ job.id }}">
+              <td class="px-4 py-2 w-12">
+                <input type="checkbox" name="job_ids" value="{{ job.id }}"
+                  class="job-checkbox rounded border-gray-300 text-[#50C878] focus:ring-[#50C878] h-5 w-5">
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">
+                {% if job.job_no %}
+                  {% if job.approval_status == "Pending" %}
+                  <span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs font-semibold">{{ job.job_no }}</span>
+                  {% else %}
+                  <span class="bg-green-100 text-green-800 px-2 py-1 rounded text-xs font-semibold">{{ job.job_no }}</span>
+                  {% endif %}
+                {% else %}
+                <span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs">No Number</span>
+                {% endif %}
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+                {{ job.date|date:"M d, Y" }}
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">
+                {{ job.party_name|truncatechars:20 }}
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+                {{ job.job_size }}
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+                {{ job.paper|truncatechars:15 }}
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+                {{ job.quantity }}
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">
+                ₹{{ job.total|floatformat:0 }}
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap">
+                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full 
+                    {% if job.payment_type == 'CREDIT' %}bg-red-100 text-red-800
+                    {% elif job.payment_type == 'RECIEVED' or job.payment_type == 'RECEIVED' %}bg-green-100 text-green-800
+                    {% else %}bg-blue-100 text-blue-800{% endif %}">
+                  {{ job.payment_type }}
+                </span>
+              </td>
+              <td class="px-4 py-2 text-sm text-gray-500">
+                {{ job.job_details|truncatechars:50 }}
+              </td>
+              <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500">
+                <div class="flex space-x-2">
+                  <button onclick="sendWhatsApp({{ job.id }})"
+                    class="text-green-500 hover:text-green-600 transition-colors h-8 w-8 flex items-center justify-center"
+                    title="Send via WhatsApp">
+                    <i class="fab fa-whatsapp text-sm"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-12">
+        <i class="fas fa-file-alt text-gray-300 text-5xl mb-4"></i>
+        <h3 class="text-xl font-medium text-gray-700 mb-2">No job entries found</h3>
+        <p class="text-gray-500 mb-4">
+          {% if search or date_from or date_to or payment_type or selected_job_size %}
+          No jobs match your current filters. Try adjusting your search criteria.
+          {% else %}
+          There are no job entries in the system yet.
+          {% endif %}
+        </p>
+        <a href="{% url 'jobs:job_entry_staff' %}"
+          class="bg-[#50C878] hover:bg-[#3da864] text-white rounded-lg px-4 py-2 transition-colors">
+          <i class="fas fa-plus mr-2"></i>Create First Job
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Delete Confirmation Modal -->
+<div id="bulkDeleteConfirmationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+  <div class="flex items-center justify-center min-h-screen px-4">
+    <div class="bg-white rounded-lg max-w-md w-full">
+      <div class="p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-medium text-gray-900">Confirm Bulk Deletion</h3>
+          <button onclick="closeBulkDeleteModal()" class="text-gray-400 hover:text-gray-600">
+            <i class="fas fa-times text-xl"></i>
+          </button>
+        </div>
+        <div id="bulkDeleteModalContent">
+          <!-- Confirmation content will be loaded here -->
+        </div>
+        <div class="mt-6 flex justify-end space-x-3">
+          <button onclick="closeBulkDeleteModal()" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+            Cancel
+          </button>
+          <button id="confirmBulkDeleteBtn" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">
+            Delete Selected
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  {% csrf_token %}
+
+  // Store current sort state
+  let currentSort = { field: '', direction: 'desc' };
+
+  // Get CSRF token
+  function getCsrfToken() {
+    const csrfInput = document.querySelector('[name=csrfmiddlewaretoken]');
+    if (csrfInput) {
+      return csrfInput.value;
+    }
+
+    const cookies = document.cookie.split(';');
+    for (let cookie of cookies) {
+      const [name, value] = cookie.trim().split('=');
+      if (name === 'csrftoken') {
+        return value;
+      }
+    }
+
+    return '';
+  }
+
+  // Initialize sorting functionality
+  function initializeSorting() {
+    const params = new URLSearchParams(window.location.search);
+    const sortBy = params.get('sort') || '';
+    const sortDirection = params.get('direction') || 'desc';
+
+    if (sortBy) {
+      currentSort = { field: sortBy, direction: sortDirection };
+      updateSortIcons(sortBy, sortDirection);
+    }
+    
+    // Add event delegation for sorting
+    document.addEventListener('click', function(e) {
+      // Check if clicked element is a sortable header or its child
+      const sortableHeader = e.target.closest('.sortable-header');
+      if (sortableHeader) {
+        const field = sortableHeader.getAttribute('data-sort-field');
+        if (field) {
+          sortTable(field);
+        }
+      }
+    });
+  }
+
+  // Sort table function
+  function sortTable(field) {
+    // Toggle direction if same field, otherwise start with desc (default)
+    if (currentSort.field === field) {
+      currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+    } else {
+      currentSort.direction = 'desc';
+    }
+    currentSort.field = field;
+
+    // Update arrow icons
+    updateSortIcons(field, currentSort.direction);
+
+    // Get current URL parameters
+    const params = new URLSearchParams(window.location.search);
+
+    // Update sort parameters
+    params.set('sort', field);
+    params.set('direction', currentSort.direction);
+
+    // Redirect to sorted URL
+    window.location.search = params.toString();
+  }
+
+  // Update sort icons with improved visual indicators
+  function updateSortIcons(activeField, direction) {
+    // Reset all icons to default sort
+    document.querySelectorAll('.sort-icon').forEach(icon => {
+      icon.className = 'fas fa-sort text-gray-400 sort-icon';
+    });
+
+    // Update active field icon
+    const activeIcon = document.getElementById(`sort-${activeField}`);
+    if (activeIcon) {
+      if (direction === 'asc') {
+        activeIcon.className = 'fas fa-sort-up text-green-600 sort-icon';
+      } else {
+        activeIcon.className = 'fas fa-sort-down text-green-600 sort-icon';
+      }
+    }
+  }
+
+  // Show bulk delete confirmation modal
+  function bulkDeleteJobs() {
+    const checkboxes = document.querySelectorAll('.job-checkbox:checked');
+
+    if (checkboxes.length === 0) {
+      showMessage('Please select jobs to delete.', 'warning');
+      return;
+    }
+
+    currentBulkDeleteTargets = Array.from(checkboxes).map(cb => ({
+      id: cb.value,
+      jobNo: cb.dataset.jobNo,
+      partyName: cb.dataset.partyName
+    }));
+
+    const modalContent = `
+      <div class="text-center">
+        <i class="fas fa-exclamation-triangle text-red-500 text-4xl mb-4"></i>
+        <h4 class="text-lg font-medium text-gray-900 mb-2">Delete ${checkboxes.length} Job${checkboxes.length > 1 ? 's' : ''}</h4>
+        <p class="text-gray-600 mb-2">Are you sure you want to delete ${checkboxes.length} selected job${checkboxes.length > 1 ? 's' : ''}?</p>
+        <p class="text-sm text-gray-500">These jobs will be moved to the recycle bin.</p>
+        <div class="mt-4 max-h-40 overflow-y-auto">
+          <ul class="text-left text-sm text-gray-600">
+            ${currentBulkDeleteTargets.slice(0, 10).map(target => 
+              `<li class="py-1 border-b border-gray-100"><strong>${target.jobNo}</strong> - ${target.partyName}</li>`
+            ).join('')}
+            ${currentBulkDeleteTargets.length > 10 ? 
+              `<li class="py-1 text-gray-500">... and ${currentBulkDeleteTargets.length - 10} more</li>` : ''}
+          </ul>
+        </div>
+      </div>
+    `;
+    
+    document.getElementById('bulkDeleteModalContent').innerHTML = modalContent;
+    document.getElementById('bulkDeleteConfirmationModal').classList.remove('hidden');
+  }
+
+  // Close bulk delete modal
+  function closeBulkDeleteModal() {
+    document.getElementById('bulkDeleteConfirmationModal').classList.add('hidden');
+    currentBulkDeleteTargets = [];
+  }
+
+  // Perform bulk deletion
+  function performBulkDelete() {
+    const jobIds = currentBulkDeleteTargets.map(target => target.id);
+
+    // Create form data
+    const formData = new FormData();
+    jobIds.forEach(id => formData.append('job_ids', id));
+    formData.append('csrfmiddlewaretoken', getCsrfToken());
+
+    fetch('/jobs/bulk-delete-jobs/', {
+      method: 'POST',
+      body: formData,
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      credentials: 'include',
+    })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          showMessage(data.message, 'success');
+          // Reload page after a short delay
+          setTimeout(() => location.reload(), 1500);
+        } else {
+          showMessage(data.message || 'Error deleting jobs', 'error');
+        }
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        showMessage('Error deleting jobs', 'error');
+      });
+  }
+
+  // Message display function
+  function showMessage(message, type) {
+    // Create message element
+    const messageEl = document.createElement('div');
+    messageEl.className = `fixed top-4 right-4 px-6 py-4 rounded-lg shadow-lg z-50 text-white max-w-md ${
+      type === 'success' ? 'bg-green-500' : 
+      type === 'error' ? 'bg-red-500' : 
+      type === 'warning' ? 'bg-yellow-500' : 'bg-blue-500'
+    }`;
+    messageEl.innerHTML = `
+      <div class="flex items-center">
+        <i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'} mr-2"></i>
+        <span>${message}</span>
+      </div>
+    `;
+    
+    document.body.appendChild(messageEl);
+    
+    // Remove message after delay
+    setTimeout(() => {
+      messageEl.remove();
+    }, 3000);
+  }
+
+  // Checkbox functionality for bulk operations
+  function updateBulkDeleteButton() {
+    const checkboxes = document.querySelectorAll('.job-checkbox:checked');
+    const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+
+    if (!bulkDeleteBtn) {
+      console.error('Bulk delete button not found');
+      return;
+    }
+
+    if (checkboxes.length > 0) {
+      bulkDeleteBtn.disabled = false;
+      bulkDeleteBtn.title = `Delete Selected (${checkboxes.length})`;
+      bulkDeleteBtn.classList.remove('bg-gray-400');
+      bulkDeleteBtn.classList.add('bg-red-600');
+    } else {
+      bulkDeleteBtn.disabled = true;
+      bulkDeleteBtn.title = 'Delete Selected';
+      bulkDeleteBtn.classList.remove('bg-red-600');
+      bulkDeleteBtn.classList.add('bg-gray-400');
+    }
+  }
+
+  // Highlight selected rows
+  function highlightSelectedRows() {
+    // Remove highlight from all rows
+    document.querySelectorAll('.job-row').forEach(row => {
+      row.classList.remove('bg-green-50', 'border-l-4', 'border-l-green-500');
+    });
+    
+    // Add highlight to selected rows
+    document.querySelectorAll('.job-checkbox:checked').forEach(checkbox => {
+      const row = checkbox.closest('.job-row');
+      if (row) {
+        row.classList.add('bg-green-50', 'border-l-4', 'border-l-green-500');
+      }
+    });
+  }
+
+  // Initialize page functionality
+  document.addEventListener('DOMContentLoaded', function () {
+    // Initialize sorting
+    initializeSorting();
+    
+    // Check if elements exist
+    const selectAllCheckbox = document.getElementById('selectAll');
+    const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+    const jobCheckboxes = document.querySelectorAll('.job-checkbox');
+
+    // Select all functionality
+    if (selectAllCheckbox) {
+      selectAllCheckbox.addEventListener('change', function () {
+        const checkboxes = document.querySelectorAll('.job-checkbox');
+        checkboxes.forEach(checkbox => {
+          checkbox.checked = this.checked;
+        });
+        updateBulkDeleteButton();
+        highlightSelectedRows();
+      });
+    }
+
+    // Individual checkbox listeners
+    jobCheckboxes.forEach((checkbox) => {
+      checkbox.addEventListener('change', function () {
+        updateBulkDeleteButton();
+        highlightSelectedRows();
+
+        // Update select all checkbox state
+        if (selectAllCheckbox) {
+          const allCheckboxes = document.querySelectorAll('.job-checkbox');
+          const checkedBoxes = document.querySelectorAll('.job-checkbox:checked');
+          selectAllCheckbox.checked = allCheckboxes.length === checkedBoxes.length;
+          selectAllCheckbox.indeterminate = checkedBoxes.length > 0 && checkedBoxes.length < allCheckboxes.length;
+        }
+      });
+    });
+
+    // Bulk delete button click handler
+    if (bulkDeleteBtn) {
+      bulkDeleteBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        bulkDeleteJobs();
+      });
+    }
+
+    // Initialize bulk delete button state
+    updateBulkDeleteButton();
+  });
+
+  // Keyboard shortcuts for selection
+  document.addEventListener('keydown', function(e) {
+    // Ctrl+A or Cmd+A for select all
+    if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
+      const activeElement = document.activeElement;
+      // Only trigger if not in an input field
+      if (activeElement.tagName !== 'INPUT' && activeElement.tagName !== 'TEXTAREA') {
+        e.preventDefault();
+        const selectAllCheckbox = document.getElementById('selectAll');
+        if (selectAllCheckbox) {
+          selectAllCheckbox.checked = !selectAllCheckbox.checked;
+          selectAllCheckbox.dispatchEvent(new Event('change'));
+        }
+      }
+    }
+    
+    // Delete key for bulk delete
+    if (e.key === 'Delete') {
+      const checkboxes = document.querySelectorAll('.job-checkbox:checked');
+      if (checkboxes.length > 0) {
+        bulkDeleteJobs();
+      }
+    }
+  });
+
+  // WhatsApp functionality
+  function sendWhatsApp(jobId) {
+    // Fetch job details and send via WhatsApp
+    fetch(`/jobs/api/job-details/${jobId}/`)
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          const job = data.job;
+          // Format the date to a more readable format (e.g., "Sep 08, 2025")
+          const jobDate = new Date(job.date);
+          const formattedDate = jobDate.toLocaleDateString('en-US', { 
+            year: 'numeric', 
+            month: 'short', 
+            day: '2-digit' 
+          }).replace(/ /g, ' ');
+          
+          const message = `*Job Details Summary*\n\n` +
+            `${formattedDate} | ${job.job_size} | ${job.paper} | Qty: ${job.quantity} | Total: ₹${parseFloat(job.total).toFixed(0)} | Balance: ₹${parseFloat(job.bal_amt).toFixed(0)}\n` +
+            `${job.job_details}`;
+          const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+          window.open(whatsappUrl, '_blank');
+        } else {
+          alert('Error fetching job details');
+        }
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        alert('Error sending WhatsApp message');
+      });
+  }
+</script>
+{% endblock %}

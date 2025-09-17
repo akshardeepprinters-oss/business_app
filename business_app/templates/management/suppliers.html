@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+{% load widget_tweaks %}
+{% block title %}
+{{ supplier_type }} Suppliers
+{% endblock %}
+{% block extra_css %}
+{% endblock %}
+{% block page_content %}
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="page-heading">
+                {{ supplier_type }} Suppliers</h2>
+            <button onclick="openAddModal()" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                <i class="fas fa-plus mr-2"></i>Add Supplier
+            </button>
+        </div>
+
+        <!-- Supplier Type Navigation -->
+        <div class="flex overflow-x-auto mb-6 bg-gray-100 rounded-lg p-2 space-x-2">
+            <a href="{% url 'management:suppliers' %}"
+                class="px-4 py-2 rounded-lg {% if supplier_type == 'All' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+                <i class="fas fa-list"></i>All
+            </a>
+            <a href="{% url 'management:suppliers_ctp' %}"
+                class="px-4 py-2 rounded-lg {% if supplier_type == 'CTP' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+                <i class="fas fa-print"></i>CTP
+            </a>
+            <a href="{% url 'management:suppliers_paper' %}"
+                class="px-4 py-2 rounded-lg {% if supplier_type == 'Paper' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+                <i class="fas fa-scroll"></i>Paper
+            </a>
+            <a href="{% url 'management:suppliers_lamination' %}"
+                class="px-4 py-2 rounded-lg {% if supplier_type == 'Lamination' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+                <i class="fas fa-layer-group"></i>Lamination
+            </a>
+            <a href="{% url 'management:suppliers_envelope' %}"
+                class="px-4 py-2 rounded-lg {% if supplier_type == 'Envelope' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+                <i class="fas fa-envelope"></i>Envelope
+            </a>
+            <a href="{% url 'management:suppliers_binding' %}"
+                class="px-4 py-2 rounded-lg {% if supplier_type == 'Binding' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+                <i class="fas fa-book"></i>Binding
+            </a>
+            <a href="{% url 'management:suppliers_others' %}"
+                class="px-4 py-2 rounded-lg {% if supplier_type == 'Other' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+                <i class="fas fa-ellipsis-h"></i>Other
+            </a>
+        </div>
+        
+        {% if messages %}
+        <div class="mb-6">
+            {% for message in messages %}
+            <div class="p-4 {% if message.tags == 'success' %}bg-green-100 text-green-700{% elif message.tags == 'error' %}bg-red-100 text-red-700{% else %}bg-blue-100 text-blue-700{% endif %} rounded-lg">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        
+        <!-- Search, Filter and Bulk Actions -->
+        <div class="flex justify-between items-center mb-6">
+            <div class="flex space-x-3">
+                <input type="text" id="searchInput" placeholder="Search suppliers..."
+                    class="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#9966CC]">
+            </div>
+            <div class="flex space-x-2">
+                <button id="bulkDeleteBtn" onclick="confirmBulkDelete()" disabled
+                    class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 opacity-50 cursor-not-allowed">
+                    <i class="fas fa-trash mr-2"></i>
+                    Delete Selected
+                </button>
+            </div>
+        </div>
+        
+        <!-- Suppliers Table with Multi-select -->
+        <form id="bulkActionForm" method="post" action="{% url 'management:bulk_delete_suppliers' %}">
+            {% csrf_token %}
+            <div class="table-responsive">
+                <table class="dashboard-table">
+                    <thead class="admin-table-header">
+                        <tr>
+                            <th class="py-3 px-4 border text-center w-10">
+                                <input type="checkbox" id="selectAll" class="rounded text-[#9966CC] focus:ring-[#9966CC]">
+                            </th>
+                            <th class="py-3 px-4 border text-left">
+                                Supplier Name</th>
+                            <th class="py-3 px-4 border text-left">
+                                Supplier Type</th>
+                            <th class="py-3 px-4 border text-left">
+                                Phone</th>
+                            <th class="py-3 px-4 border text-left">
+                                Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-sm text-gray-600">
+                        {% if suppliers %}
+                            {% for supplier in suppliers %}
+                            <tr class="hover:bg-gray-50">
+                                <td class="py-3 px-4 border text-center">
+                                    <input type="checkbox" name="supplier_ids" value="{{ supplier.id }}" class="supplier-checkbox rounded text-[#9966CC] focus:ring-[#9966CC]">
+                                </td>
+                                <td class="py-3 px-4 border">
+                                    {{ supplier.name }}
+                                </td>
+                                <td class="py-3 px-4 border">
+                                    {{ supplier.get_supplier_type_display }}</td>
+                                <td class="py-3 px-4 border">
+                                    {{ supplier.phone }}</td>
+                                <td class="py-3 px-4 border">
+                                    <div class="flex space-x-2">
+                                        <a href="javascript:void(0)" onclick="openEditModal({{ supplier.id }})" class="text-[#9966CC] hover:bg-[#f3e8ff] p-1 rounded">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <a href="{% url 'management:delete_supplier' supplier.id %}" 
+                                           onclick="return confirm('Are you sure you want to delete this supplier?')" 
+                                           class="text-red-600 hover:bg-red-50 p-1 rounded">
+                                            <i class="fas fa-trash"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="5" class="py-6 text-center text-gray-500">
+                                    No suppliers found. Click "Add Supplier" to create one.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </form>
+<!-- Add Supplier Modal -->
+<div id="supplierModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
+            <div class="flex justify-between items-center p-6 border-b">
+                <h3 id="modalTitle" class="text-lg font-semibold text-gray-900">
+                    Add Supplier</h3>
+                <button onclick="closeModal()" class="text-gray-400">
+                    <i class="fas fa-times text-xl">
+                    </i>
+                </button>
+            </div>
+            <form id="supplierForm" method="post" class="p-6 space-y-4">
+                {% csrf_token %}
+                <input type="hidden" id="supplierId" name="supplier_id" value="">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Supplier Name</label>
+                    {{ form.name }}
+                    {% for error in form.name.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ error }}</p>
+                    {% endfor %}
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Phone</label>
+                    {{ form.phone }}
+                    {% for error in form.phone.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ error }}</p>
+                    {% endfor %}
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Supplier Type</label>
+                    {{ form.supplier_type }}
+                    {% for error in form.supplier_type.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ error }}</p>
+                    {% endfor %}
+                </div>
+                <div class="flex justify-end space-x-3 pt-4">
+                    <button type="button" onclick="closeModal()"
+                        class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        Cancel </button>
+                    <button type="submit" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        Save </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<!-- Edit Supplier Modal -->
+<div id="editSupplierModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
+            <div class="flex justify-between items-center p-6 border-b">
+                <h3 class="text-lg font-semibold text-gray-900">
+                    Edit Supplier</h3>
+                <button onclick="closeEditModal()" class="text-gray-400">
+                    <i class="fas fa-times text-xl">
+                    </i>
+                </button>
+            </div>
+            <form id="editSupplierForm" method="post" class="p-6 space-y-4">
+                {% csrf_token %}
+                <input type="hidden" id="editSupplierId" name="supplier_id" value="">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Supplier Name</label>
+                    <input type="text" id="editSupplierName" name="name" required
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#9966CC]">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Phone</label>
+                    <input type="text" id="editSupplierPhone" name="phone" required
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#9966CC]">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Supplier Type</label>
+                    <select id="editSupplierType" name="supplier_type" required
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#9966CC]">
+                        <option value="ctp">CTP</option>
+                        <option value="paper">Paper</option>
+                        <option value="lamination">Lamination</option>
+                        <option value="envelope">Envelope</option>
+                        <option value="binding">Binding</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="flex justify-end space-x-3 pt-4">
+                    <button type="button" onclick="closeEditModal()"
+                        class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        Cancel </button>
+                    <button type="submit" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        Update Supplier </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+    function openAddModal() {
+        // Reset form and set title for adding
+        document.getElementById('modalTitle').textContent = 'Add {{ supplier_type }} Supplier';
+        document.getElementById('supplierForm').reset();
+        document.getElementById('supplierId').value = ''; // Clear supplier ID for add mode
+
+        // Pre-select supplier type if specific type page
+        if ('{{ supplier_type }}' !== 'All') {
+            const supplierTypeSelect = document.querySelector('select[name="supplier_type"]');
+            const options = Array.from(supplierTypeSelect.options);
+
+            for (let i = 0; i < options.length; i++) {
+                if (options[i].text.toLowerCase() === '{{ supplier_type }}'.toLowerCase()) {
+                    supplierTypeSelect.selectedIndex = i;
+                    break;
+                }
+            }
+        }
+
+        document.getElementById('supplierModal').classList.remove('hidden');
+    }
+
+    function openEditModal(supplierId) {
+        // Fetch supplier details and populate the edit modal
+        fetch(`/management/api/supplier/${supplierId}/`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const supplier = data.supplier;
+                    document.getElementById('editSupplierId').value = supplier.id;
+                    document.getElementById('editSupplierName').value = supplier.name;
+                    document.getElementById('editSupplierPhone').value = supplier.phone;
+                    document.getElementById('editSupplierType').value = supplier.supplier_type;
+                    document.getElementById('editSupplierModal').classList.remove('hidden');
+                } else {
+                    alert('Error loading supplier details: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching supplier details:', error);
+                alert('Error loading supplier details');
+            });
+    }
+
+    function closeEditModal() {
+        document.getElementById('editSupplierModal').classList.add('hidden');
+    }
+
+    function confirmBulkDelete() {
+        const checkedBoxes = document.querySelectorAll('input[name="supplier_ids"]:checked');
+        if (checkedBoxes.length === 0) {
+            alert('Please select at least one supplier to delete.');
+            return;
+        }
+        
+        if (confirm(`Are you sure you want to delete ${checkedBoxes.length} selected supplier(s)?`)) {
+            document.getElementById('bulkActionForm').submit();
+        }
+    }
+
+    function closeModal() {
+        document.getElementById('supplierModal').classList.add('hidden');
+    }
+
+    function exportToExcel() {
+        // Export logic here 
+        console.log('Exporting to Excel');
+    }
+
+    // Handle edit form submission
+    document.getElementById('editSupplierForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const supplierId = document.getElementById('editSupplierId').value;
+        
+        // Get CSRF token from the form
+        const csrfToken = this.querySelector('[name=csrfmiddlewaretoken]').value;
+        
+        fetch(`/management/suppliers/edit/${supplierId}/`, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Close modal and refresh the page to show updated data
+                closeEditModal();
+                location.reload();
+            } else {
+                alert('Error updating supplier: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error updating supplier:', error);
+            alert('Error updating supplier');
+        });
+    });
+
+    // Initialize page based on supplier type
+    document.addEventListener('DOMContentLoaded', function () {
+        // Setup event listeners
+        setupEventListeners();
+        
+        // Setup checkbox functionality
+        setupCheckboxes();
+    });
+
+    function setupEventListeners() {
+        // Search functionality 
+        document.getElementById('searchInput')?.addEventListener('keyup', function () {
+            const searchTerm = this.value.toLowerCase();
+            const rows = document.querySelectorAll('#suppliersTableBody tr');
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(searchTerm) ? '' : 'none';
+            });
+        });
+    }
+    
+    function setupCheckboxes() {
+        // Select all checkbox
+        const selectAllCheckbox = document.getElementById('selectAll');
+        const supplierCheckboxes = document.querySelectorAll('.supplier-checkbox');
+        const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+        
+        if (selectAllCheckbox) {
+            selectAllCheckbox.addEventListener('change', function() {
+                const isChecked = this.checked;
+                
+                // Update all supplier checkboxes
+                supplierCheckboxes.forEach(checkbox => {
+                    checkbox.checked = isChecked;
+                });
+                
+                // Update bulk delete button state
+                updateBulkDeleteButton();
+            });
+        }
+        
+        // Individual checkboxes
+        supplierCheckboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                // Check if all checkboxes are checked
+                const allChecked = Array.from(supplierCheckboxes).every(cb => cb.checked);
+                
+                // Update select all checkbox
+                if (selectAllCheckbox) {
+                    selectAllCheckbox.checked = allChecked;
+                }
+                
+                // Update bulk delete button state
+                updateBulkDeleteButton();
+            });
+        });
+        
+        // Initial button state
+        updateBulkDeleteButton();
+    }
+    
+    function updateBulkDeleteButton() {
+        const checkedBoxes = document.querySelectorAll('input[name="supplier_ids"]:checked');
+        const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+        
+        if (bulkDeleteBtn) {
+            if (checkedBoxes.length > 0) {
+                bulkDeleteBtn.disabled = false;
+                bulkDeleteBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                bulkDeleteBtn.disabled = true;
+                bulkDeleteBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+    }
+    
+
+</script>
+{% endblock page_content %}

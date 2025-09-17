@@ -1,0 +1,870 @@
+{% extends "dashboards/base_staff.html" %}
+{% load static %}
+
+{% block title %}Record Payment{% endblock %}
+
+{% block extra_head %}
+<style>
+  .form-group {
+    margin-bottom: 1.5rem;
+  }
+  .form-label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    color: #374151;
+  }
+  .form-input {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: 2px solid #e5e7eb;
+    border-radius: 0.5rem;
+    font-size: 1rem;
+    transition: all 0.2s ease;
+  }
+  .form-input:focus {
+    outline: none;
+    border-color: #50C878;
+    box-shadow: 0 0 0 3px rgba(80, 200, 120, 0.1);
+  }
+  .form-input.error {
+    border-color: #ef4444;
+  }
+  .error-message {
+    color: #ef4444;
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+  }
+  .job-table, .payment-history-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+  .job-table th, .payment-history-table th {
+    background-color: #f3f4f6;
+    text-align: left;
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+    color: #50C878;
+    border-bottom: 1px solid #e5e7eb;
+    text-transform: uppercase;
+  }
+  .job-table td, .payment-history-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .job-table tbody tr:last-child td, .payment-history-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+  .job-table tr:hover, .payment-history-table tr:hover {
+    background-color: #f9fafb;
+  }
+  .amount-field {
+    position: relative;
+  }
+  .amount-field .rupee-symbol {
+    position: absolute;
+    top: 50%;
+    left: 1rem;
+    transform: translateY(-50%);
+    color: #6b7280;
+    font-weight: 600;
+  }
+  .amount-field input {
+    padding-left: 2.5rem;
+  }
+  .btn-primary {
+    background-color: #50C878;
+    color: white;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .btn-primary:hover {
+    background-color: #3da864;
+  }
+  .btn-secondary {
+    background-color: #6b7280;
+    color: white;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .btn-secondary:hover {
+    background-color: #4b5563;
+  }
+  .btn-warning {
+    background-color: #f59e0b;
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-right: 0.5rem;
+  }
+  .btn-warning:hover {
+    background-color: #d97706;
+  }
+  .btn-success {
+    background-color: #10b981;
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-right: 0.5rem;
+  }
+  .btn-success:hover {
+    background-color: #059669;
+  }
+  .btn-danger {
+    background-color: #ef4444;
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .btn-danger:hover {
+    background-color: #dc2626;
+  }
+  .info-alert {
+    background-color: #e0f7e9;
+    border: 1px solid #cceed6;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: flex-start;
+  }
+  .info-alert.staff {
+    background-color: #e0f7e9;
+    border-color: #cceed6;
+    color: #50C878;
+  }
+  .info-alert.staff i {
+    color: #50C878;
+  }
+  .customer-balance {
+    background-color: #e0f7e9;
+    border: 1px solid #cceed6;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .customer-balance .balance-amount {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #50C878;
+  }
+  .job-checkbox {
+    transform: scale(1.2);
+  }
+  .job-row.selected {
+    background-color: #e0f7e9;
+  }
+  .advance-payment-warning {
+    background-color: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    margin-top: 1rem;
+    display: none;
+  }
+  /* Add styles for job-specific paid and balance amounts */
+  .job-paid-amount, .job-balance-amount {
+    font-weight: 600;
+  }
+  .job-paid-amount {
+    color: #16a34a;
+  }
+  .job-balance-amount {
+    color: #dc2626;
+  }
+  /* Status indicators */
+  .status-badge {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .status-approved {
+    background-color: #dcfce7;
+    color: #16a34a;
+  }
+  .status-pending {
+    background-color: #fef3c7;
+    color: #d97706;
+  }
+  .status-rejected {
+    background-color: #fee2e2;
+    color: #dc2626;
+  }
+</style>
+{% endblock %}
+
+{% block page_content %}
+<div class="dashboard-card">
+  <!-- Header -->
+  <div class="flex justify-between items-center mb-8">
+    <div class="flex items-center">
+      <div class="h-12 w-12 bg-[#e0f7e9] rounded-full flex items-center justify-center">
+        <i class="fas fa-credit-card text-[#50C878] text-xl"></i>
+      </div>
+      <div class="ml-4">
+        <h2 class="text-2xl font-semibold text-[#50C878]">Record Payment</h2>
+        <p class="text-gray-600">Enter payment details for customer</p>
+      </div>
+    </div>
+    <div class="flex items-center space-x-4">
+      <a href="{% url 'payments:payment_history_admin' %}" class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2" id="view-history-btn">
+        <i class="fas fa-history mr-2"></i>View Payment History
+      </a>
+      <div class="form-group m-0">
+        <label for="payment_date" class="form-label">Date</label>
+        <input type="date" id="payment_date" name="payment_date" class="form-input" value="{{ today_date|date:'Y-m-d' }}">
+      </div>
+    </div>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="mb-4 p-4 rounded-lg {% if message.tags == 'error' %}
+        bg-red-50 border border-red-200 text-red-700
+        {% elif message.tags == 'success' %}
+        bg-green-50 border border-green-200 text-green-700
+        {% else %}
+        bg-blue-50 border border-blue-200 text-blue-700
+        {% endif %}">
+        <div class="flex items-center">
+          <i class="fas {% if message.tags == 'error' %}
+            fa-exclamation-circle
+            {% elif message.tags == 'success' %}
+            fa-check-circle
+            {% else %}
+            fa-info-circle
+            {% endif %} mr-2"></i>
+          {{ message }}
+        </div>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="post" id="paymentForm">
+    {% csrf_token %}
+    
+    <!-- User and Press Name -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+      <div class="form-group">
+        <label for="{{ form.user_id.id_for_label }}" class="form-label">
+          <i class="fas fa-user mr-2"></i>User ID
+        </label>
+        <select name="{{ form.user_id.name }}" id="{{ form.user_id.id_for_label }}" class="form-input" required>
+          <option value="">Select a user...</option>
+          {% for choice in form.user_id.field.choices %}
+            {% if choice.0 %}
+              <option value="{{ choice.0 }}" {% if form.user_id.value == choice.0 %}selected{% endif %}>
+                {{ choice.1 }}
+              </option>
+            {% endif %}
+          {% endfor %}
+        </select>
+        {% if form.user_id.errors %}
+          <div class="error-message">
+            {% for error in form.user_id.errors %}
+              {{ error }}
+            {% endfor %}
+          </div>
+        {% endif %}
+        <div class="text-sm text-gray-500 mt-1">Select the user for this payment</div>
+      </div>
+      
+      <div class="form-group">
+        <label for="press_name" class="form-label">
+          <i class="fas fa-building mr-2"></i>Press Name
+        </label>
+        <input type="text" id="press_name" name="press_name" class="form-input">
+      </div>
+    </div>
+    
+    <!-- Remaining Balance for Selected Jobs (replaces customer balance) -->
+    <div class="customer-balance">
+      <div class="flex items-center">
+        <i class="fas fa-wallet text-[#50C878] text-xl mr-3"></i>
+        <div>
+          <h4 class="font-semibold text-[#50C878]">Remaining Balance for Selected Jobs</h4>
+          <p class="text-[#50C878] text-lg font-bold" id="remaining_balance">₹0.00</p>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Job List -->
+    <div class="mb-6">
+      <h3 class="text-lg font-semibold text-gray-900 mb-4">Pending Jobs</h3>
+      <div class="table-responsive">
+        <table class="job-table">
+          <thead>
+            <tr>
+              <th class="w-12">
+                <input type="checkbox" id="select-all-jobs" class="job-checkbox">
+              </th>
+              <th>Job No.</th>
+              <th>Date</th>
+              <th>Size</th>
+              <th>Paper</th>
+              <th>Quantity</th>
+              <th>Description</th>
+              <th class="text-right">Total</th>
+              <th class="text-right">Paid</th>
+              <th class="text-right">Balance</th>
+            </tr>
+          </thead>
+          <tbody id="job-list-body">
+            <!-- Job rows will be populated by JavaScript -->
+          </tbody>
+        </table>
+      </div>
+      <div id="no-jobs-message" class="text-center py-8 text-gray-500 hidden">
+        <i class="fas fa-file-alt text-4xl mb-3"></i>
+        <p>No pending jobs found for this customer</p>
+      </div>
+    </div>
+    
+    <!-- Amount Fields -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+      <div class="form-group">
+        <label class="form-label">Amount (₹)</label>
+        <div class="amount-field">
+          <span class="rupee-symbol">₹</span>
+          {{ form.amount }}
+        </div>
+        {% if form.amount.errors %}
+        <div class="error-message">{{ form.amount.errors }}</div>
+        {% endif %}
+      </div>
+      
+      <div class="form-group">
+        <label class="form-label">Payment Mode</label>
+        {{ form.payment_mode }}
+        {% if form.payment_mode.errors %}
+        <div class="error-message">{{ form.payment_mode.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+    
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+      <div class="form-group">
+        <label class="form-label">Payment Date</label>
+        <input type="date" name="payment_date" id="payment_date" class="form-input" value="{{ today_date|date:'Y-m-d' }}">
+      </div>
+      
+      <div class="form-group">
+        <label class="form-label">Press Name</label>
+        <input type="text" name="press_name" id="press_name" class="form-input" placeholder="Enter press name (optional)">
+      </div>
+    </div>
+    
+    <!-- Advance Payment Warning -->
+    <div class="advance-payment-warning" id="advance-payment-warning">
+      <div class="flex">
+        <i class="fas fa-exclamation-triangle text-yellow-500 text-xl mr-3"></i>
+        <div>
+          <h4 class="font-semibold text-yellow-800">Advance Payment</h4>
+          <p class="text-yellow-700 text-sm mt-1">
+            The payment amount exceeds the total pending balance. This will be recorded as an advance payment.
+          </p>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Staff Mode Info -->
+    <div class="info-alert staff">
+      <i class="fas fa-info-circle fa-lg"></i>
+      <div>
+        <strong class="text-[#50C878]">Staff Mode:</strong>
+        <span class="text-[#50C878]">
+          Payment will be recorded and sent for admin approval before processing.
+        </span>
+      </div>
+    </div>
+    
+    <!-- Submit Buttons -->
+    <div class="flex flex-col sm:flex-row gap-4 mt-6">
+      <button type="submit" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2 flex-1">
+        <i class="fas fa-save mr-2"></i>Submit Payment
+      </button>
+    </div>
+  </form>
+  
+  <!-- Payment History Section -->
+  <div class="mt-12">
+    <h3 class="text-xl font-bold text-gray-900 mb-4">
+      <i class="fas fa-receipt mr-2"></i>Payment History
+    </h3>
+    
+    <div class="table-responsive">
+      <table class="payment-history-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Job IDs</th>
+            <th class="text-right">Amount</th>
+            <th class="text-right">Balance</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="payment-history-body">
+          <!-- Payment history rows will be populated by JavaScript -->
+        </tbody>
+      </table>
+    </div>
+    <div id="no-payments-message" class="text-center py-8 text-gray-500 hidden">
+      <i class="fas fa-file-invoice-dollar text-4xl mb-3"></i>
+      <p>No payment history found for this customer</p>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Initialize elements
+  const form = document.getElementById('paymentForm');
+  const amountInput = document.getElementById('{{ form.amount.id_for_label }}');
+  const customerSelect = document.getElementById('{{ form.user_id.id_for_label }}');
+  const pressNameInput = document.getElementById('press_name');
+  const selectAllCheckbox = document.getElementById('select-all-jobs');
+  const jobTableBody = document.getElementById('job-list-body');
+  const remainingBalanceElement = document.getElementById('remaining_balance');
+  const advancePaymentWarning = document.getElementById('advance-payment-warning');
+  const paymentHistoryBody = document.getElementById('payment-history-body');
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('payment_date').value = today;
+  
+  // Get CSRF token from cookie
+  function getCsrfToken() {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, 10) === 'csrftoken=') {
+          cookieValue = decodeURIComponent(cookie.substring(10));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+  
+  // Calculate balance amount
+  function calculateBalance() {
+    // No need to calculate balance since we're using the remaining balance directly
+    const received = parseFloat(amountInput.value || 0);
+    const total = parseFloat(remainingBalanceElement.textContent.replace('₹', '')) || 0;
+    
+    // Show advance payment warning if amount exceeds total
+    if (received > total && total > 0) {
+      advancePaymentWarning.style.display = 'block';
+    } else {
+      advancePaymentWarning.style.display = 'none';
+    }
+  }
+  
+  // Format currency input
+  function formatCurrency(input) {
+    if (input.value) {
+      input.value = parseFloat(input.value).toFixed(2);
+    }
+  }
+  
+  // Update total based on selected jobs
+  function updateSelectedTotal() {
+    let balance = 0;
+    
+    document.querySelectorAll('.job-checkbox:checked').forEach(checkbox => {
+      const row = checkbox.closest('tr');
+      const balanceText = row.querySelector('.job-balance').textContent;
+      balance += parseFloat(balanceText.replace('₹', ''));
+    });
+    
+    remainingBalanceElement.textContent = `₹${balance.toFixed(2)}`;
+    calculateBalance();
+  }
+  
+  // Add debounced event listeners for both User ID and Press Name fields (like Job Entry form)
+  let fetchTimeout;
+  
+  // Function to fetch user details (same as Job Entry form)
+  function fetchUserDetails(query) {
+    if (!query.trim()) {
+      return;
+    }
+
+    fetch(`/accounts/api/search-customer/?q=${encodeURIComponent(query)}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-CSRFToken': getCsrfToken()
+      }
+    })
+      .then(response => {
+        // Handle authentication issues
+        if (response.status === 403 || response.status === 401) {
+          throw new Error('Authentication required. Please log in again.');
+        }
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+      })
+      .then(data => {
+        if (data.success) {
+          // Update user ID and press name fields
+          const userIdInput = document.getElementById('{{ form.user_id.id_for_label }}');
+          const pressNameInput = document.getElementById('press_name');
+          
+          if (userIdInput) {
+            // Find and select the option that matches the customer ID
+            for (let i = 0; i < userIdInput.options.length; i++) {
+              if (userIdInput.options[i].value === data.customer.customer_id) {
+                userIdInput.selectedIndex = i;
+                break;
+              }
+            }
+          }
+          
+          if (pressNameInput) {
+            pressNameInput.value = data.customer.press_name;
+          }
+
+          // Also fetch jobs for this user
+          if (data.customer.customer_id) {
+            fetchUserJobs(data.customer.customer_id);
+            fetchPaymentHistory(data.customer.customer_id);
+          }
+        } else {
+          // Don't clear fields on error, let user correct input
+          console.log('Customer not found:', data.message);
+        }
+      })
+      .catch(error => {
+        console.error('Error fetching customer details:', error);
+        jobTableBody.innerHTML = '<tr><td colspan="9" class="text-center text-sm text-red-500 py-4">Error: ' + error.message + '</td></tr>';
+      });
+  }
+  
+  // Fetch payment history for a user
+  function fetchPaymentHistory(userId) {
+    fetch(`/payments/api/get-user-payments/?user_id=${encodeURIComponent(userId)}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-CSRFToken': getCsrfToken()
+      }
+    })
+    .then(response => {
+      if (response.status === 403 || response.status === 401) {
+        throw new Error('Session expired. Please log in again.');
+      }
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      return response.json();
+    })
+    .then(data => {
+      if (data.success) {
+        let tableContent = '';
+        if (data.payments && data.payments.length > 0) {
+          data.payments.forEach(payment => {
+            tableContent += `
+              <tr>
+                <td>${payment.date}</td>
+                <td>${payment.job_ids}</td>
+                <td class="text-right">₹${payment.amount.toFixed(2)}</td>
+                <td class="text-right">₹${payment.balance.toFixed(2)}</td>
+                <td>
+                  <span class="status-badge status-${payment.status}">
+                    ${payment.status.charAt(0).toUpperCase() + payment.status.slice(1)}
+                  </span>
+                </td>
+              </tr>
+            `;
+          });
+        } else {
+          tableContent = '<tr><td colspan="5" class="text-center text-sm text-gray-500 py-4">No payment history found</td></tr>';
+        }
+        paymentHistoryBody.innerHTML = tableContent;
+      } else {
+        paymentHistoryBody.innerHTML = '<tr><td colspan="5" class="text-center text-sm text-red-500 py-4">Error loading payment history</td></tr>';
+      }
+    })
+    .catch(error => {
+      console.error('Error fetching payment history:', error);
+      paymentHistoryBody.innerHTML = '<tr><td colspan="5" class="text-center text-sm text-red-500 py-4">Error loading payment history</td></tr>';
+    });
+  }
+  
+  // Add event listener to User ID select with debouncing (like Job Entry form)
+  customerSelect.addEventListener('change', function() {
+    clearTimeout(fetchTimeout);
+    const selectedOption = this.options[this.selectedIndex];
+    if (selectedOption && selectedOption.value) {
+      // Use the option value directly as the customer ID
+      const customerId = selectedOption.value;
+      const optionText = selectedOption.text;
+      const pressName = optionText.includes(' - ') ? optionText.split(' - ')[1] : '';
+      
+      // Fetch jobs and payment history for this user using the customer ID
+      fetchUserJobs(customerId);
+      fetchPaymentHistory(customerId);
+    } else {
+      // Clear fields when no user is selected
+      if (pressNameInput) {
+        pressNameInput.value = '';
+      }
+      if (remainingBalanceElement) {
+        remainingBalanceElement.textContent = '₹0.00';
+      }
+      jobTableBody.innerHTML = '<tr><td colspan="9" class="text-center text-sm text-gray-500 py-4">Select a user to view their jobs</td></tr>';
+      paymentHistoryBody.innerHTML = '<tr><td colspan="5" class="text-center text-sm text-gray-500 py-4">Select a user to view their payment history</td></tr>';
+      remainingBalanceElement.textContent = '₹0.00';
+      advancePaymentWarning.style.display = 'none';
+    }
+  });
+  
+  // Add event listener to Press Name input with debouncing (like Job Entry form)
+  pressNameInput.addEventListener('input', function() {
+    clearTimeout(fetchTimeout);
+    const query = this.value.trim();
+
+    if (query) {
+      fetchTimeout = setTimeout(() => {
+        fetchUserDetails(query);
+      }, 500); // 500ms delay for debouncing
+    }
+  });
+  
+  // Fetch user jobs from server
+  function fetchUserJobs(userId) {
+    jobTableBody.innerHTML = '<tr><td colspan="9" class="text-center py-4"><div class="flex justify-center"><div class="animate-spin rounded-full h-6 w-6 border-b-2 border-[#50C878]"></div></div></td></tr>';
+    
+    fetch(`/payments/api/get-user-jobs/?user_id=${encodeURIComponent(userId)}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-CSRFToken': getCsrfToken()
+      }
+    })
+    .then(response => {
+      // Handle authentication issues
+      if (response.status === 403 || response.status === 401) {
+        throw new Error('Session expired. Please log in again.');
+      }
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      return response.json();
+    })
+    .then(data => {
+      if (data.success) {
+        // Update press name field
+        if (data.press_name && pressNameInput) {
+          pressNameInput.value = data.press_name;
+        }
+        
+        const jobs = data.jobs || [];
+        
+        if (jobs.length) {
+          let tableContent = '';
+          let totalBalance = 0;
+          
+          jobs.forEach(job => {
+            totalBalance += job.balance;
+            tableContent += `
+              <tr>
+                <td>
+                  <input type="checkbox" class="job-checkbox h-4 w-4" value="${job.id}">
+                </td>
+                <td>${job.job_no}</td>
+                <td>${job.date}</td>
+                <td>${job.size}</td>
+                <td>${job.paper}</td>
+                <td>${job.quantity}</td>
+                <td>${job.description}</td>
+                <td class="job-total text-right">₹${job.total.toFixed(2)}</td>
+                <td class="job-paid job-paid-amount text-right">₹${job.received.toFixed(2)}</td>
+                <td class="job-balance job-balance-amount text-right">₹${job.balance.toFixed(2)}</td>
+              </tr>
+            `;
+          });
+          
+          jobTableBody.innerHTML = tableContent;
+          remainingBalanceElement.textContent = `₹${totalBalance.toFixed(2)}`;
+          calculateBalance();
+          
+          // Add event listeners to job checkboxes
+          document.querySelectorAll('.job-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+              updateSelectedTotal();
+              // Highlight selected row
+              const row = this.closest('tr');
+              if (this.checked) {
+                row.classList.add('selected');
+              } else {
+                row.classList.remove('selected');
+              }
+            });
+          });
+        } else {
+          jobTableBody.innerHTML = '<tr><td colspan="9" class="text-center text-sm text-gray-500 py-4">No jobs found for this user</td></tr>';
+          totalAmountInput.value = '0.00';
+          balanceAmountInput.value = '0.00';
+          remainingBalanceElement.textContent = '₹0.00';
+          advancePaymentWarning.style.display = 'none';
+        }
+      } else {
+        jobTableBody.innerHTML = `<tr><td colspan="9" class="text-center text-sm text-red-500 py-4">${data.error || 'Error loading jobs'}</td></tr>`;
+      }
+    })
+    .catch(error => {
+      console.error('Error fetching jobs:', error);
+      jobTableBody.innerHTML = '<tr><td colspan="9" class="text-center text-sm text-red-500 py-4">Error: ' + error.message + '</td></tr>';
+    });
+  }
+  
+  // Handle select all checkbox
+  if (selectAllCheckbox) {
+    selectAllCheckbox.addEventListener('change', function() {
+      const isChecked = this.checked;
+      document.querySelectorAll('.job-checkbox').forEach(checkbox => {
+        checkbox.checked = isChecked;
+        // Highlight selected rows
+        const row = checkbox.closest('tr');
+        if (isChecked) {
+          row.classList.add('selected');
+        } else {
+          row.classList.remove('selected');
+        }
+      });
+      updateSelectedTotal();
+    });
+  }
+  
+  // Handle amount input
+  amountInput.addEventListener('input', function() {
+    let value = this.value;
+    // Remove non-numeric characters except decimal point
+    value = value.replace(/[^\d.]/g, '');
+    // Ensure only one decimal point
+    const parts = value.split('.');
+    if (parts.length > 2) {
+      value = parts[0] + '.' + parts.slice(1).join('');
+    }
+    // Limit to 2 decimal places
+    if (parts.length === 2 && parts[1].length > 2) {
+      value = parts[0] + '.' + parts[1].substring(0, 2);
+    }
+    this.value = value;
+    
+    calculateBalance();
+  });
+  
+  // Format on blur
+  amountInput.addEventListener('blur', function() {
+    formatCurrency(this);
+  });
+  
+  // Form validation
+  form.addEventListener('submit', function(e) {
+    let isValid = true;
+    
+    // Clear previous errors
+    document.querySelectorAll('.form-input').forEach(input => {
+      input.classList.remove('error');
+    });
+    document.querySelectorAll('.error-message').forEach(msg => {
+      if (msg.parentNode) {
+        msg.parentNode.removeChild(msg);
+      }
+    });
+    
+    // Validate customer selection
+    if (!customerSelect.value) {
+      customerSelect.classList.add('error');
+      const errorMsg = document.createElement('div');
+      errorMsg.className = 'error-message';
+      errorMsg.textContent = 'Please select a customer';
+      customerSelect.parentNode.appendChild(errorMsg);
+      isValid = false;
+    }
+    
+    // Validate amount
+    if (!amountInput.value || parseFloat(amountInput.value) <= 0) {
+      amountInput.classList.add('error');
+      const errorMsg = document.createElement('div');
+      errorMsg.className = 'error-message';
+      errorMsg.textContent = 'Please enter a valid amount greater than 0';
+      amountInput.parentNode.parentNode.appendChild(errorMsg);
+      isValid = false;
+    }
+    
+    // If valid, prepare form data
+    if (isValid) {
+      // Add selected jobs
+      const selectedJobs = document.querySelectorAll('.job-checkbox:checked');
+      if (selectedJobs.length > 0) {
+        selectedJobs.forEach(checkbox => {
+          const hiddenInput = document.createElement('input');
+          hiddenInput.type = 'hidden';
+          hiddenInput.name = 'selected_jobs';
+          hiddenInput.value = checkbox.value;
+          form.appendChild(hiddenInput);
+        });
+      }
+      
+      // Add press name if it has been filled
+      if (pressNameInput.value) {
+        const hiddenPressNameInput = document.createElement('input');
+        hiddenPressNameInput.type = 'hidden';
+        hiddenPressNameInput.name = 'press_name';
+        hiddenPressNameInput.value = pressNameInput.value;
+        form.appendChild(hiddenPressNameInput);
+      }
+      
+      // Add payment date
+      const dateInput = document.getElementById('payment_date');
+      const hiddenDateInput = document.createElement('input');
+      hiddenDateInput.type = 'hidden';
+      hiddenDateInput.name = 'payment_date';
+      hiddenDateInput.value = dateInput.value;
+      form.appendChild(hiddenDateInput);
+      
+      // No need to add total and balance as hidden inputs since we calculate them on the server side
+    } else {
+      e.preventDefault();
+    }
+  });
+});
+</script>
+{% endblock %}

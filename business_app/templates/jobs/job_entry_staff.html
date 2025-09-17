@@ -1,0 +1,235 @@
+{% extends "dashboards/base_staff.html" %}
+{% load static %}
+{% block title %}Job Entry{% endblock %}
+
+{% block page_content %}
+<div class="container mx-auto px-4 py-8">
+  <div class="max-w-full mx-auto">
+    <div class="bg-white rounded-xl shadow-sm p-4">
+      <div class="flex justify-between items-center mb-8">
+        <h2 class="staff-page-heading">
+          New Job Entry
+        </h2>
+        <div class="flex flex-wrap gap-3">
+          <button type="button" onclick="openAddUserModal()"
+            class="bg-[#50C878] hover:bg-[#3da864] text-white rounded-lg px-4 py-2 transition-colors h-11 flex items-center">
+            <i class="fas fa-plus mr-2"></i>Add User
+          </button>
+          <a href="{% url 'jobs:job_lists_staff' %}"
+            class="bg-gray-500 text-white px-4 py-2.5 rounded-lg hover:bg-gray-600 transition-colors h-11 flex items-center">
+            <i class="fas fa-list mr-2"></i>View Jobs
+          </a>
+        </div>
+      </div>
+
+      {% if job_card_data %}
+      <div class="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
+        <div class="flex items-center">
+          <i class="fas fa-check-circle text-green-500 mr-2"></i>
+        </div>
+        <p class="text-green-600 text-sm mt-1">All fields have been filled with data from the job card. You can modify
+          any field as needed.</p>
+      </div>
+      {% endif %}
+
+      <form method="post" class="space-y-6">
+        {% csrf_token %}
+
+        <!-- Main 7-Column Job Entry Form -->
+        <div class="bg-gray-50 p-6 rounded-lg">
+
+          <!-- Row 1: Press Name (left) and User ID, Job No, Date, Add User (right) -->
+          <div class="grid grid-cols-2 gap-8 mb-6">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Press Name</label>
+              <input type="text" name="press_name" id="pressNameInput" required placeholder="Press name"
+                value="{% if job_card_data %}{{ job_card_data.party_name }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+            </div>
+            <div class="grid grid-cols-3 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">User ID</label>
+                <input type="text" name="user_id" id="userIdInput" required placeholder="CUST0001"
+                  value="{% if job_card_data %}{{ job_card_data.party_name }}{% endif %}"
+                  class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Job No.</label>
+                <input type="text" name="job_no" id="jobNoInput" required placeholder="Auto-generating..."
+                  class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]"
+                  readonly>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Date</label>
+                <input type="date" name="date" required
+                  value="{% if job_card_data %}{{ job_card_data.date|date:'Y-m-d' }}{% endif %}"
+                  class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878] date-picker">
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Row 2: Job Size, Paper, Quantity, CTP No -->
+          <div class="grid grid-cols-4 gap-6 mb-6">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Job Size</label>
+              <select name="job_size" id="jobSizeInput" required
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+                <option value="">Job Size</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Paper</label>
+              <select name="paper" id="paperInput" required
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+                <option value="">Paper GSM</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Quantity</label>
+              <input type="text" name="quantity" id="quantityInput" required placeholder="1000"
+                value="{% if job_card_data %}{{ job_card_data.quantity }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">CTP No.</label>
+              <input type="text" name="ctp_no" id="ctpNoInput" placeholder="4"
+                value="{% if job_card_data %}{{ job_card_data.ctp_no }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+            </div>
+          </div>
+
+          <!-- Row 3: Job Details (full width) -->
+          <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Job Details</label>
+            <textarea name="job_details" id="jobDetailsInput" required
+              placeholder="Describe the job requirements in detail"
+              class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878] resize-none">{% if job_card_data %}{{ job_card_data.job_details }}{% endif %}</textarea>
+          </div>
+
+          <!-- Row 4: CTP By, Paper By, Lamination By, Lamination, Envelope By, Envelope Size -->
+          <div class="grid grid-cols-6 gap-4 mb-6">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">CTP By</label>
+              <select name="ctp_by" id="ctpByInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+                <option value="Party">Party</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Paper By</label>
+              <select name="paper_by" id="paperByInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+                <option value="Party">Party</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Lamination By</label>
+              <select name="lamination_by" id="laminationByInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+                <option value="Party">Party</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Lamination</label>
+              <select name="lamination" id="laminationInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+                <option value="">Select Lamination</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Envelope By</label>
+              <select name="envelope_by" id="envelopeByInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+                <option value="Party">Party</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Envelope Size</label>
+              <select name="enve_size" id="enveSizeInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#50C878]">
+                <option value="">Select Envelope Size</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status Messages -->
+        <div class="grid grid-cols-3 gap-4 mt-4">
+          <div>
+            <div id="userIdError" class="text-red-500 text-xs mt-1 hidden"></div>
+            <div id="userIdSuccess" class="text-green-500 text-xs mt-1 hidden"></div>
+            <div class="absolute right-3 top-2 hidden" id="userIdSpinner">
+              <i class="fas fa-spinner fa-spin text-green-500"></i>
+            </div>
+          </div>
+          <div>
+            <div id="jobNoError" class="text-red-500 text-xs mt-1 hidden"></div>
+            <div id="jobNoSuccess" class="text-green-500 text-xs mt-1 hidden"></div>
+            <div class="absolute right-3 top-2 hidden" id="jobNoSpinner">
+              <i class="fas fa-spinner fa-spin text-green-500"></i>
+            </div>
+          </div>
+          <div></div>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="flex justify-end pt-6 border-t">
+          <button type="submit" id="submitJobBtn"
+            class="px-6 py-2 bg-[#50C878] hover:bg-[#3da864] text-white rounded-lg transition-colors duration-200">
+            Submit Job
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Better date picker styling */
+  .date-picker {
+    cursor: pointer;
+  }
+
+  .date-picker::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    font-size: 16px;
+  }
+
+  /* Success message animation */
+  #successMessage {
+    animation: slideIn 0.3s ease-out;
+  }
+
+  @keyframes slideIn {
+    from {
+      transform: translateX(100%);
+      opacity: 0;
+    }
+
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+
+  /* Form field focus improvements */
+  .focus\:ring-2:focus {
+    box-shadow: 0 0 0 2px rgba(80, 200, 120, 0.2);
+  }
+
+  /* Button hover effects */
+  button:hover {
+    transform: translateY(-1px);
+    transition: all 0.2s ease;
+  }
+
+  /* Loading state for submit button */
+  .loading {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  /* Removed autocomplete styles since we're 
+now using dropdowns */                       </style>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}
+Payment Recorded Successfully
+{% endblock %}
+{% block page_content %}
+<div class="container">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <div class="card shadow text-center">
+        <div class="card-body py-5">
+          <div class="mb-4">
+            <i class="fas fa-check-circle text-success" style="font-size: 4rem;"></i>
+          </div>
+          <h2 class="card-title text-success mb-3">Payment Recorded Successfully!</h2>
+          <p class="card-text text-muted mb-4">
+            Your payment has been recorded in the system.
+            {% if is_admin %}
+            It has been automatically approved and the customer balance has been updated.
+            {% else %}
+            It is now pending admin approval and will be processed once approved.
+            {% endif %}
+          </p>
+          <div class="d-grid gap-2 d-md-block">
+            <a href="{% url 'payments:record_payment' %}" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2 inline-flex items-center">
+              <i class="fas fa-plus me-2"></i>
+              Record Another Payment
+            </a>
+          </div>
+          {% if not is_admin %}
+          <div class="mt-4">
+            <div class="alert alert-info" role="alert">
+              <i class="fas fa-info-circle me-2"></i>
+              <strong>Note:</strong>
+              You will be notified once your payment is approved by an administrator.
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

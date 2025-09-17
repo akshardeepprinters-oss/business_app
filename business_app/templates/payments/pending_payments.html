@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Pending Payments{% endblock %}
+
+{% block extra_head %}
+<style>
+  body {
+    font-family: 'Poppins', 'Inter', sans-serif;
+    margin: 16px;
+    padding: 16px;
+  }
+  
+  .stat-card {
+    background: white;
+    border-radius: 15px;
+    padding: 20px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+    border: 1px solid #e5e7eb;
+    margin-bottom: 20px;
+  }
+
+  .stat-number {
+    font-size: 1.8rem;
+    font-weight: 700;
+    margin-bottom: 5px;
+    color: #f59e0b;
+  }
+
+  .payment-table {
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+    border: 1px solid #e5e7eb;
+  }
+
+  .payment-table th {
+    background-color: #f9fafb;
+    font-weight: 600;
+    color: #374151;
+  }
+
+  .payment-table td {
+    vertical-align: middle;
+  }
+
+  .status-badge {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+
+  .status-pending {
+    background: rgba(245, 158, 11, 0.1);
+    color: #f59e0b;
+    border: 1px solid rgba(245, 158, 11, 0.2);
+  }
+
+  .action-buttons .btn {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 50px 20px;
+    background: white;
+    border-radius: 15px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+    border: 1px solid #e5e7eb;
+  }
+
+  .empty-icon {
+    font-size: 3rem;
+    color: #e5e7eb;
+    margin-bottom: 20px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="p-4">
+  <div class="bg-white rounded-xl shadow-sm p-4">
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-6">
+      <h2 class="text-2xl font-semibold text-[#9966CC]">
+        <i class="fas fa-clock mr-2"></i>Pending Payments
+      </h2>
+      <a href="{% url 'payments:record_payment' %}" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2 inline-flex items-center">
+        <i class="fas fa-plus mr-2"></i>Record New Payment
+      </a>
+    </div>
+    
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+      <div class="stat-card">
+        <div class="flex justify-between items-center">
+          <div>
+            <h6 class="text-gray-600 text-sm mb-1">Total Pending</h6>
+            <div class="stat-number">{{ total_pending }}</div>
+          </div>
+          <div class="bg-warning bg-opacity-10 p-3 rounded-full">
+            <i class="fas fa-clock text-yellow-500"></i>
+          </div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="flex justify-between items-center">
+          <div>
+            <h6 class="text-gray-600 text-sm mb-1">Total Amount</h6>
+            <div class="stat-number">₹{{ total_amount|floatformat:2 }}</div>
+          </div>
+          <div class="bg-success bg-opacity-10 p-3 rounded-full">
+            <i class="fas fa-rupee-sign text-green-500"></i>
+          </div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="flex justify-between items-center">
+          <div>
+            <h6 class="text-gray-600 text-sm mb-1">Actions Needed</h6>
+            <div class="stat-number">{{ total_pending }}</div>
+          </div>
+          <div class="bg-primary bg-opacity-10 p-3 rounded-full">
+            <i class="fas fa-tasks text-blue-500"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Pending Payments Table -->
+    <div class="bg-white rounded-xl shadow-lg p-6">
+      {% if payments %}
+      <div class="table-responsive">
+        <table class="min-w-full bg-white border border-gray-200 rounded-lg">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Job No.</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Recorded By</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="bg-white divide-y divide-gray-200">
+            {% for payment in payments %}
+            <tr class="hover:bg-gray-50">
+              <td class="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                {% if payment.paymentjob_set.all %}
+                  {% for payment_job in payment.paymentjob_set.all %}
+                    {{ payment_job.job.job_no|default:"N/A" }}{% if not forloop.last %}, {% endif %}
+                  {% endfor %}
+                {% else %}
+                  N/A
+                {% endif %}
+              </td>
+              <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
+                {{ payment.user_id }}
+                {% if payment.get_customer_profile and payment.get_customer_profile.press_name %}
+                  <br><span class="text-xs text-gray-500">{{ payment.get_customer_profile.press_name }}</span>
+                {% endif %}
+              </td>
+              <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
+                {{ payment.created_at|date:"M d, Y" }}
+              </td>
+              <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
+                ₹{{ payment.amount|floatformat:2 }}
+              </td>
+              <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
+                {{ payment.recorded_by.get_full_name|default:payment.recorded_by.username }}
+              </td>
+              <td class="px-4 py-4 whitespace-nowrap text-sm font-medium">
+                <div class="flex space-x-2">
+                  <a href="{% url 'payments:approve_payment' payment.id %}" 
+                     class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 shadow-lg shadow-green-500/50 dark:shadow-lg dark:shadow-green-800/80 font-medium rounded-lg text-xs px-3 py-1.5 text-center me-2 mb-2 inline-flex items-center"
+                     title="Approve">
+                    <i class="fas fa-check mr-1"></i>Approve
+                  </a>
+                  <a href="{% url 'payments:reject_payment' payment.id %}" 
+                     class="text-white bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 shadow-lg shadow-red-500/50 dark:shadow-lg dark:shadow-red-800/80 font-medium rounded-lg text-xs px-3 py-1.5 text-center me-2 mb-2 inline-flex items-center"
+                     title="Reject">
+                    <i class="fas fa-times mr-1"></i>Reject
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">
+          <i class="fas fa-clock"></i>
+        </div>
+        <h4 class="text-gray-600 mb-2">
+          No Pending Payments
+        </h4>
+        <p class="text-gray-500 mb-3">
+          All payments have been processed. Great job!
+        </p>
+        <a href="{% url 'payments:record_payment' %}" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2 inline-flex items-center">
+          <i class="fas fa-plus mr-2"></i>Record New Payment
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

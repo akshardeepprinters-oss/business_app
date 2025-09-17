@@ -1,0 +1,455 @@
+{% extends "base.html" %}
+{% block title %}
+{{ addition_type }} Management
+{% endblock %}
+{% block extra_css %}
+{% endblock %}
+{% block content %}
+<div class="p-6">
+  <div class="dashboard-card">
+    <div class="flex justify-between items-center mb-6">
+      <h2 class="page-heading">
+        {{ addition_type }} Management</h2>
+      <button onclick="openAddModal()" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+        <i class="fas fa-plus mr-2"></i>Add {{ addition_type }}
+      </button>
+    </div>
+
+    <!-- Addition Type Navigation -->
+    <div class="flex overflow-x-auto mb-6 bg-gray-100 rounded-lg p-2 space-x-2">
+      <a href="{% url 'management:additions_job_size' %}"
+        class="px-4 py-2 rounded-lg {% if addition_type == 'Job Size' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+        <i class="fas fa-ruler-combined"></i>Job Size
+      </a>
+      <a href="{% url 'management:additions_papers' %}"
+        class="px-4 py-2 rounded-lg {% if addition_type == 'Papers' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+        <i class="fas fa-scroll"></i>Papers
+      </a>
+      <a href="{% url 'management:additions_lamination' %}"
+        class="px-4 py-2 rounded-lg {% if addition_type == 'Lamination' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+        <i class="fas fa-layer-group"></i>Lamination
+      </a>
+      <a href="{% url 'management:additions_envelope' %}"
+        class="px-4 py-2 rounded-lg {% if addition_type == 'Envelope' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+        <i class="fas fa-envelope"></i>Envelope
+      </a>
+      <a href="{% url 'management:additions_binding' %}"
+        class="px-4 py-2 rounded-lg {% if addition_type == 'Binding' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+        <i class="fas fa-book"></i>Binding
+      </a>
+      <a href="{% url 'management:additions_others' %}"
+        class="px-4 py-2 rounded-lg {% if addition_type == 'Others' %}bg-[#f3e8ff] text-[#9966CC] font-semibold{% else %}hover:bg-gray-200{% endif %} whitespace-nowrap flex gap-2 items-center">
+        <i class="fas fa-plus-circle"></i>Others
+      </a>
+    </div>
+
+    <!-- Search and Filter -->
+    <div class="flex justify-between items-center mb-6">
+      <div class="flex space-x-4">
+        <input type="text" id="searchInput" placeholder="Search {{ addition_type|lower }}..."
+          class="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#9966CC]">
+        <select id="categoryFilter"
+          class="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#9966CC]">
+          <option value="">
+            All Categories</option>
+          <option value="standard">
+            Standard</option>
+          <option value="custom">
+            Custom</option>
+          <option value="premium">
+            Premium</option>
+        </select>
+      </div>
+      <div class="flex space-x-2">
+        <button onclick="exportToExcel()"
+          class="px-4 py-2 text-[#9966CC] border border-[#9966CC] rounded-lg hover:bg-[#f3e8ff] transition-colors duration-200">
+          <i class="fas fa-file-excel mr-2">
+          </i>
+          Export </button>
+      </div>
+    </div>
+
+    <!-- Additions Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="additionsGrid">
+      {% if items %}
+      {% for item in items %}
+      <div class="border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow duration-200">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <h3 class="text-lg font-semibold text-gray-900 mb-2">
+              {% if item.name %}{{ item.name }}{% else %}{{ item }}{% endif %}
+            </h3>
+            <p class="text-sm text-gray-600">
+              {% if addition_type == 'Job Size' %}
+              {{ item.height }} × {{ item.width }}
+              {% elif addition_type == 'Papers' %}
+              {{ item.height }} × {{ item.width }}, {{ item.gsm }} GSM
+              {% elif addition_type == 'Lamination' %}
+              {{ item.height }} × {{ item.width }}, {{ item.get_lamination_type_display }}
+              {% elif addition_type == 'Envelope' %}
+              {{ item.height }} × {{ item.width }}
+              {% endif %}
+            </p>
+          </div>
+          <span class="px-2 py-1 bg-[#f3e8ff] text-[#9966CC] rounded-full text-xs">
+            {{ addition_type }}
+          </span>
+        </div>
+        <div class="space-y-2 mb-4">
+          <div class="flex justify-between text-sm">
+            <span class="text-gray-600">Height:</span>
+            <span class="font-medium">{{ item.height }}</span>
+          </div>
+          <div class="flex justify-between text-sm">
+            <span class="text-gray-600">Width:</span>
+            <span class="font-medium">{{ item.width }}</span>
+          </div>
+          {% if addition_type == 'Papers' %}
+          <div class="flex justify-between text-sm">
+            <span class="text-gray-600">GSM:</span>
+            <span class="font-medium">{{ item.gsm }}</span>
+          </div>
+          {% elif addition_type == 'Lamination' %}
+          <div class="flex justify-between text-sm">
+            <span class="text-gray-600">Type:</span>
+            <span class="font-medium">{{ item.get_lamination_type_display }}</span>
+          </div>
+          {% elif addition_type == 'Envelope' %}
+          {% endif %}
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-sm text-gray-500">
+            Added: {{ item.created_at|date:"M d, Y" }}
+          </span>
+          <div class="flex space-x-2">
+            <button onclick="editAddition({{ item.id }})" class="text-[#9966CC] hover:bg-[#f3e8ff] p-2 rounded">
+              <i class="fas fa-edit"></i>
+            </button>
+            <button onclick="deleteAddition({{ item.id }})" class="text-red-600 hover:bg-red-50 p-2 rounded">
+              <i class="fas fa-trash"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="col-span-full text-center py-12">
+        <div class="mb-4">
+          <i class="fas fa-plus-circle text-4xl text-gray-400"></i>
+        </div>
+        <h3 class="text-lg font-medium text-gray-900 mb-2">No {{ addition_type }} items found</h3>
+        <p class="text-gray-500 mb-4">Get started by adding your first {{ addition_type|lower }} item.</p>
+        <button onclick="openAddModal()" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+          <i class="fas fa-plus mr-2"></i>
+          Add {{ addition_type }}
+        </button>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Pagination -->
+    {% if items.count > 0 %}
+    <div class="flex justify-between items-center mt-8">
+      <div class="text-sm text-gray-600">
+        Showing {{ items.count }} {{ addition_type|lower }}{{ items.count|pluralize }}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Add/Edit Addition Modal -->
+<div id="additionModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+  <div class="flex items-center justify-center min-h-screen p-4">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
+      <div class="flex justify-between items-center p-6 border-b">
+        <h3 id="modalTitle" class="text-lg font-semibold text-gray-900">
+          Add {{ addition_type }}</h3>
+        <button onclick="closeModal()" class="text-gray-400">
+          <i class="fas fa-times text-xl"></i>
+        </button>
+      </div>
+      <form id="additionForm" method="post" class="p-6 space-y-4">
+        {% csrf_token %}
+        <input type="hidden" id="item_id" name="item_id" value="">
+
+        <!-- Dynamic form fields based on addition type -->
+        {% if addition_type == 'Job Size' %}
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Height</label>
+            {{ form.height }}
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Width</label>
+            {{ form.width }}
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Name (Optional)</label>
+          {{ form.name }}
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Unit</label>
+          {{ form.unit }}
+        </div>
+        {% elif addition_type == 'Papers' %}
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Height</label>
+            {{ form.height }}
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Width</label>
+            {{ form.width }}
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">GSM</label>
+          {{ form.gsm }}
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Name (Optional)</label>
+          {{ form.name }}
+        </div>
+        {% elif addition_type == 'Lamination' %}
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Height</label>
+            {{ form.height }}
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Width</label>
+            {{ form.width }}
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Type</label>
+          {{ form.lamination_type }}
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Name (Optional)</label>
+          {{ form.name }}
+        </div>
+        {% elif addition_type == 'Envelope' %}
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Height</label>
+            {{ form.height }}
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Width</label>
+            {{ form.width }}
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Name (Optional)</label>
+          {{ form.name }}
+        </div>
+        {% endif %}
+
+        <div class="flex justify-end space-x-3 pt-4">
+          <button type="button" onclick="closeModal()"
+            class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            Cancel
+          </button>
+          <button type="submit" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            Save
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentEditId = null;
+
+  function openAddModal() {
+    currentEditId = null;
+    document.getElementById('modalTitle').textContent = 'Add {{ addition_type }}';
+    document.getElementById('additionForm').reset();
+    document.getElementById('item_id').value = '';
+    document.getElementById('additionModal').classList.remove('hidden');
+  }
+
+  function editAddition(id) {
+    currentEditId = id;
+    document.getElementById('modalTitle').textContent = 'Edit {{ addition_type }}';
+    document.getElementById('item_id').value = id;
+    document.getElementById('additionModal').classList.remove('hidden');
+    
+    fetch(`?get_item=${id}`, {
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        populateEditForm(data.data);
+      }
+    })
+    .catch(error => {
+      console.log('Error loading data');
+    });
+  }
+  
+  function populateEditForm(data) {
+    // Populate common fields
+    const heightField = document.querySelector('[name="height"]');
+    const widthField = document.querySelector('[name="width"]');
+    const nameField = document.querySelector('[name="name"]');
+    
+    if (data.height && heightField) heightField.value = data.height;
+    if (data.width && widthField) widthField.value = data.width;
+    if (data.name && nameField) nameField.value = data.name;
+    
+    // Populate specific fields based on addition type
+    {% if addition_type == 'Papers' %}
+    const gsmField = document.querySelector('[name="gsm"]');
+    if (data.gsm && gsmField) gsmField.value = data.gsm;
+    {% elif addition_type == 'Lamination' %}
+    const laminationTypeField = document.querySelector('[name="lamination_type"]');
+    if (data.lamination_type && laminationTypeField) laminationTypeField.value = data.lamination_type;
+    {% elif addition_type == 'Envelope' %}
+    {% endif %}
+  }
+
+  function deleteAddition(id) {
+    if (confirm('Are you sure you want to delete this {{ addition_type|lower }}?')) {
+      // TODO: Implement delete functionality
+      console.log('Deleting addition:', id);
+    }
+  }
+
+  function closeModal() {
+    document.getElementById('additionModal').classList.add('hidden');
+    currentEditId = null;
+  }
+
+  function showMessage(message, isError = false) {
+    // Create and show a toast message
+    const toast = document.createElement('div');
+    toast.className = `fixed top-4 right-4 z-50 p-4 rounded-lg shadow-lg ${isError ? 'bg-red-500 text-white' : 'bg-green-500 text-white'
+      }`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+      toast.remove();
+    }, 3000);
+  }
+
+  function getCsrfToken() {
+    return document.querySelector('[name=csrfmiddlewaretoken]').value;
+  }
+
+  function exportToExcel() {
+    // Export logic here
+    showMessage('Export functionality coming soon!');
+  }
+
+  // Setup event listeners
+  document.addEventListener('DOMContentLoaded', function () {
+    setupEventListeners();
+    setupFormSubmission();
+  });
+
+  function setupFormSubmission() {
+    const form = document.getElementById('additionForm');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        const formData = new FormData(form);
+
+        fetch(window.location.href, {
+          method: 'POST',
+          body: formData,
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRFToken': getCsrfToken()
+          },
+          credentials: 'same-origin'
+        })
+          .then(response => response.json())
+          .then(data => {
+            if (data.success) {
+              showMessage(data.message);
+              closeModal();
+              // Reload the page to show updated data
+              window.location.reload();
+            } else {
+              showMessage(data.message || 'An error occurred', true);
+              // Display form errors if any
+              if (data.errors) {
+                displayFormErrors(data.errors);
+              }
+            }
+          })
+          .catch(error => {
+            console.error('Error:', error);
+            showMessage('An error occurred while saving', true);
+          });
+      });
+    }
+  }
+
+  function displayFormErrors(errors) {
+    // Clear previous error messages
+    document.querySelectorAll('.field-error').forEach(el => el.remove());
+    
+    // Display new error messages
+    for (const [field, messages] of Object.entries(errors)) {
+      const fieldElement = document.querySelector(`[name="${field}"]`);
+      if (fieldElement) {
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'field-error text-red-500 text-xs mt-1';
+        errorDiv.textContent = messages.join(', ');
+        fieldElement.parentNode.appendChild(errorDiv);
+        
+        // Add error styling to the field
+        fieldElement.classList.add('border-red-500');
+      }
+    }
+  }
+
+  function setupEventListeners() {
+    // Search functionality 
+    const searchInput = document.getElementById('searchInput');
+    if (searchInput) {
+      searchInput.addEventListener('keyup', function () {
+        const searchTerm = this.value.toLowerCase();
+        const cards = document.querySelectorAll('#additionsGrid > div');
+        cards.forEach(card => {
+          const text = card.textContent.toLowerCase();
+          card.style.display = text.includes(searchTerm) ? '' : 'none';
+        });
+      });
+    }
+
+    // Category filter 
+    const categoryFilter = document.getElementById('categoryFilter');
+    if (categoryFilter) {
+      categoryFilter.addEventListener('change', function () {
+        const category = this.value;
+        const cards = document.querySelectorAll('#additionsGrid > div');
+        cards.forEach(card => {
+          if (!category) {
+            card.style.display = '';
+            return;
+          }
+          const categorySpan = card.querySelector('span.rounded-full');
+          if (categorySpan) {
+            const cardCategory = categorySpan.textContent.toLowerCase().trim();
+            card.style.display = cardCategory.includes(category) ? '' : 'none';
+          }
+        });
+      });
+    }
+  }
+  
+
+</script>
+{% endblock %}

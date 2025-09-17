@@ -1,0 +1,1141 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}
+Job Entry
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .job-form-container {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  
+  .job-form-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 12px;
+    align-items: end;
+  }
+  
+  .job-form-field {
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .job-form-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #374151;
+    margin-bottom: 4px;
+  }
+  
+  .job-form-input, .job-form-select {
+    padding: 6px 8px;
+    font-size: 13px;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: white;
+    min-height: 32px;
+  }
+  
+  .job-form-input:focus, .job-form-select:focus {
+    outline: none;
+    border-color: #9966CC;
+    box-shadow: 0 0 0 1px #9966CC;
+  }
+  
+  .job-form-textarea {
+    padding: 6px 8px;
+    font-size: 13px;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: white;
+    resize: vertical;
+    min-height: 60px;
+  }
+  
+  .job-form-textarea:focus {
+    outline: none;
+    border-color: #9966CC;
+    box-shadow: 0 0 0 1px #9966CC;
+  }
+  
+  .top-section {
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 24px;
+  }
+  
+  .top-section .job-form-input {
+    font-size: 14px;
+    padding: 8px 12px;
+    min-height: 40px;
+  }
+  
+  .main-form {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 20px;
+    background: white;
+  }
+  
+</style>
+{% endblock %}
+
+{% block page_content %}
+      <div class="flex justify-between items-center mb-8">
+        <h2 class="text-3xl font-bold text-[#9966CC]">
+          {% if is_edit %}Edit Job Entry{% else %}New Job Entry{% endif %}</h2>
+        <div class="flex flex-wrap gap-3">
+          <button type="button" onclick="openAddUserModal()" 
+            class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 shadow-lg shadow-green-500/50 dark:shadow-lg dark:shadow-green-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            <i class="fas fa-plus mr-2"></i>Add User
+          </button>
+          <a href="{% url 'jobs:job_lists' %}"
+            class="text-white bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-blue-300 dark:focus:ring-blue-800 shadow-lg shadow-blue-500/50 dark:shadow-lg dark:shadow-blue-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            <i class="fas fa-list mr-2"></i>View Jobs
+          </a>
+        </div>
+      </div>
+      
+      <form method="post" class="space-y-6">
+        {% csrf_token %}
+        {% if is_edit %}
+          <input type="hidden" name="job_id" value="{{ job.id }}">
+        {% endif %}
+        
+        <!-- Main Job Entry Form -->
+        <div class="bg-white border border-gray-200 rounded-lg p-6">
+          
+
+          
+          <!-- Row 1: Press Name (left) and User ID, Job No, Date (right) -->
+          <div class="grid grid-cols-2 gap-8 mb-6">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Press Name</label>
+              <input type="text" name="press_name" id="pressNameInput" required placeholder="Press name" 
+                value="{% if is_edit %}{{ job.party_name }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+            </div>
+            <div class="grid grid-cols-3 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">User ID</label>
+                <input type="text" name="user_id" id="topUserIdInput" required placeholder="CUST0001" 
+                  value="{% if is_edit %}{{ job.party_name }}{% endif %}"
+                  class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+                <div id="userIdDisplay" class="text-xs text-green-600 mt-1 hidden"></div>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Job No.</label>
+                <input type="text" name="job_no" id="topJobNoInput" required placeholder="Auto-generating..." 
+                  value="{% if is_edit %}{{ job.job_no }}{% endif %}"
+                  class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]" {% if not is_edit %}readonly{% endif %}>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Date</label>
+                <input type="date" name="date" id="topDateInput" required value="{% if is_edit %}{{ job.date|date:'Y-m-d' }}{% endif %}"
+                  class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+              </div>
+            </div>
+          </div>
+          
+          <!-- Row 2: Job Size, Paper, Quantity, CTP No -->
+          <div class="grid grid-cols-4 gap-6 mb-6">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Job Size</label>
+              <select name="job_size" id="jobSizeInput" required
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+                <option value="">Job Size</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Paper</label>
+              <select name="paper" id="paperInput" required
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+                <option value="">Paper GSM</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Quantity</label>
+              <input type="text" name="quantity" id="quantityInput" required placeholder="1000" 
+                value="{% if is_edit %}{{ job.quantity }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">CTP No.</label>
+              <input type="text" name="ctp_no" id="ctpNoInput" placeholder="4"
+                value="{% if is_edit %}{{ job.ctp_no|default:'4' }}{% else %}4{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+            </div>
+          </div>
+          
+          <!-- Row 3: Job Details (full width) -->
+          <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Job Details</label>
+            <textarea name="job_details" id="jobDetailsInput" required
+              placeholder="Describe the job requirements in detail"
+              class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC] resize-none">{% if is_edit %}{{ job.job_details }}{% endif %}</textarea>
+          </div>
+
+          <!-- Row 4: CTP By, Paper By, Lamination By, Lamination, Envelope By, Envelope Size -->
+          <div class="grid grid-cols-6 gap-4 mb-6">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">CTP By</label>
+              <select name="ctp_by" id="ctpByInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+                <option value="Party">Party</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Paper By</label>
+              <select name="paper_by" id="paperByInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+                <option value="Party">Party</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Lamination By</label>
+              <select name="lamination_by" id="laminationByInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+                <option value="Party">Party</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Lamination</label>
+              <select name="lamination" id="laminationInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+                <option value="">Select Lamination</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Envelope By</label>
+              <select name="envelope_by" id="envelopeByInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+                <option value="Party">Party</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Envelope Size</label>
+              <select name="enve_size" id="enveSizeInput"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+                <option value="">Select Envelope Size</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Row 5: Costs -->
+          <div class="grid grid-cols-5 gap-6 mb-6">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Printing Cost</label>
+              <input type="number" name="printing_cost" id="printingCostInput" step="0.01" placeholder="0.00" 
+                value="{% if is_edit %}{{ job.cost }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC] cost-input">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Paper Cost</label>
+              <input type="number" name="paper_cost" id="paperCostInput" step="0.01" placeholder="0.00" 
+                value="{% if is_edit %}{{ job.paper_cost }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC] cost-input">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Lamination Cost</label>
+              <input type="number" name="lami_cost" id="lamiCostInput" step="0.01" placeholder="0.00" 
+                value="{% if is_edit %}{{ job.lami_cost }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC] cost-input">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Envelope Cost</label>
+              <input type="number" name="enve_cost" id="enveCostInput" step="0.01" placeholder="0.00" 
+                value="{% if is_edit %}{{ job.enve_cost }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC] cost-input">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Other Cost</label>
+              <input type="number" name="other_cost" id="otherCostInput" step="0.01" placeholder="0.00"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC] cost-input">
+            </div>
+          </div>
+
+          <!-- Row 6: Total Amount, Received Amount, Balance Amount, Payment Mode -->
+          <div class="grid grid-cols-4 gap-6 mb-6">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Total Amount</label>
+              <input type="number" name="total" step="0.01" required placeholder="0.00" 
+                value="{% if is_edit %}{{ job.total }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]"
+                id="totalAmount" readonly>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Received Amount</label>
+              <input type="number" name="received" step="0.01" placeholder="0.00" 
+                value="{% if is_edit %}{{ job.received }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]"
+                id="receivedAmount">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Balance Amount</label>
+              <input type="number" name="balance" step="0.01" placeholder="0.00" 
+                value="{% if is_edit %}{{ job.bal_amt }}{% endif %}"
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]"
+                id="balanceAmount" readonly>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Payment Mode</label>
+              <select name="payment_type" required
+                class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC]">
+                <option value="">Select payment</option>
+                <option value="Credit" {% if is_edit and job.payment_type == 'Credit' %}selected{% endif %} selected>Credit</option>
+                <option value="Cash" {% if is_edit and job.payment_type == 'Cash' %}selected{% endif %}>Cash</option>
+                <option value="Cheque" {% if is_edit and job.payment_type == 'Cheque' %}selected{% endif %}>Cheque</option>
+                <option value="Bank Transfer" {% if is_edit and job.payment_type == 'Bank Transfer' %}selected{% endif %}>Bank Transfer</option>
+                <option value="UPI" {% if is_edit and job.payment_type == 'UPI' %}selected{% endif %}>UPI</option>
+                <option value="RECIEVED" {% if is_edit and job.payment_type == 'RECIEVED' %}selected{% endif %}>RECEIVED</option>
+              </select>
+            </div>
+          </div>
+          
+          <!-- Row 7: Narration (full width) -->
+          <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Narration</label>
+            <textarea name="narration" id="narrationInput" placeholder="Additional notes and instructions"
+              class="w-full px-3 py-2 h-10 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[#9966CC] resize-none">{% if is_edit %}{{ job.narration }}{% endif %}</textarea>
+          </div>
+        </div>
+
+        <!-- Status Messages -->
+        <div class="grid grid-cols-3 gap-4 mt-4">
+          <div>
+            <div id="userIdError" class="text-red-500 text-xs mt-1 hidden"></div>
+            <div id="userIdSuccess" class="text-green-500 text-xs mt-1 hidden"></div>
+            <div class="absolute right-3 top-2 hidden" id="userIdSpinner">
+              <i class="fas fa-spinner fa-spin text-[#9966CC]"></i>
+            </div>
+          </div>
+          <div>
+            <div id="jobNoError" class="text-red-500 text-xs mt-1 hidden"></div>
+            <div id="jobNoSuccess" class="text-green-500 text-xs mt-1 hidden"></div>
+            <div class="absolute right-3 top-2 hidden" id="jobNoSpinner">
+              <i class="fas fa-spinner fa-spin text-[#9966CC]"></i>
+            </div>
+          </div>
+          <div></div>
+        </div>
+        
+        <!-- Submit Button -->
+        <div class="flex justify-end space-x-4 pt-6 border-t">
+          <button type="button" onclick="history.back()"
+            class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            Cancel </button>
+          <button type="submit"
+            class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+            {% if is_edit %}Update Job{% else %}Submit Job{% endif %} </button>
+        </div>
+      </form>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    // Get all cost input fields
+    const costInputs = document.querySelectorAll('.cost-input');
+    const totalAmountField = document.getElementById('totalAmount');
+    const receivedAmountField = document.getElementById('receivedAmount');
+    const balanceAmountField = document.getElementById('balanceAmount');
+
+    // Job number auto-generation
+    const jobNoInput = document.getElementById('topJobNoInput');
+    const jobNoSpinner = document.getElementById('jobNoSpinner');
+    const jobNoError = document.getElementById('jobNoError');
+    const jobNoSuccess = document.getElementById('jobNoSuccess');
+
+    // Auto-generate job number when page loads (only if not editing)
+    {% if not is_edit %}
+    generateJobNumber();
+    {% endif %}
+
+    // User ID auto-fetch functionality
+    const userIdInput = document.getElementById('topUserIdInput');
+    const pressNameInput = document.getElementById('pressNameInput');
+    const userIdError = document.getElementById('userIdError');
+    const userIdSuccess = document.getElementById('userIdSuccess');
+    let fetchTimeout;
+
+    // Set default date to last job date or today
+    const topDateInput = document.getElementById('topDateInput');
+    if (topDateInput && !topDateInput.value) {
+      fetchLastJobDate().then(lastDate => {
+        if (lastDate) {
+          topDateInput.value = lastDate;
+        } else {
+          const today = new Date().toISOString().split('T')[0];
+          topDateInput.value = today;
+        }
+      });
+    }
+
+    // Function to fetch last job date
+    function fetchLastJobDate() {
+      return fetch('/jobs/api/last-job-date/')
+        .then(response => response.json())
+        .then(data => {
+          if (data.success && data.last_date) {
+            return data.last_date;
+          }
+          return null;
+        })
+        .catch(error => {
+          console.error('Error fetching last job date:', error);
+          return null;
+        });
+    }
+
+    // Load all dropdown data
+    loadSuppliers();
+    loadJobSizes();
+    loadPapers();
+    loadAdditions();
+    loadStock();
+    
+    {% if is_edit %}
+    // Set existing values for edit mode
+    setEditModeValues();
+    {% endif %}
+
+    // Function to load suppliers
+    function loadSuppliers() {
+      // Load CTP suppliers
+      fetchSuppliers('ctp', 'ctpByInput');
+
+      // Load Paper suppliers
+      fetchSuppliers('paper', 'paperByInput');
+
+      // Load Lamination suppliers
+      fetchSuppliers('lamination', 'laminationByInput');
+
+      // Load Envelope suppliers
+      fetchSuppliers('envelope', 'envelopeByInput');
+    }
+
+    // Function to load job sizes
+    function loadJobSizes() {
+      fetch('/management/api/job-sizes/')
+        .then(response => {
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          return response.json();
+        })
+        .then(data => {
+          if (data.success) {
+            const select = document.getElementById('jobSizeInput');
+
+            // Keep the default empty option
+            const defaultOption = select.options[0];
+            select.innerHTML = '';
+            select.appendChild(defaultOption);
+
+            // Add job size options
+            data.job_sizes.forEach(size => {
+              const option = document.createElement('option');
+              option.value = size.value;
+              option.textContent = size.display_text;
+              {% if is_edit %}
+              if (size.value === '{{ job.job_size|escapejs }}') {
+                option.selected = true;
+              }
+              {% endif %}
+              select.appendChild(option);
+            });
+          } else {
+            console.error('Failed to load job sizes:', data.message);
+          }
+        })
+        .catch(error => {
+          console.error('Error loading job sizes:', error);
+        });
+    }
+    
+    // Function to load papers
+    function loadPapers() {
+      fetch('/management/api/papers/')
+        .then(response => {
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          return response.json();
+        })
+        .then(data => {
+          if (data.success) {
+            const select = document.getElementById('paperInput');
+
+            // Keep the default empty option
+            const defaultOption = select.options[0];
+            select.innerHTML = '';
+            select.appendChild(defaultOption);
+
+            // Add paper options
+            data.papers.forEach(paper => {
+              const option = document.createElement('option');
+              option.value = paper.value;
+              option.textContent = paper.display_text;
+              {% if is_edit %}
+              if (paper.value === '{{ job.paper|escapejs }}') {
+                option.selected = true;
+              }
+              {% endif %}
+              select.appendChild(option);
+            });
+          } else {
+            console.error('Failed to load papers:', data.message);
+          }
+        })
+        .catch(error => {
+          console.error('Error loading papers:', error);
+        });
+    }
+    
+    // Function to load additions
+    function loadAdditions() {
+      fetch('/management/api/additions/')
+        .then(response => response.json())
+        .then(data => {
+          if (data.success && data.additions) {
+            console.log('Additions loaded:', data.additions);
+            
+            // Populate lamination dropdown
+            if (data.additions.laminations && data.additions.laminations.length > 0) {
+              const laminationSelect = document.getElementById('laminationInput');
+              if (laminationSelect) {
+                // Keep the default empty option
+                const defaultOption = laminationSelect.options[0];
+                laminationSelect.innerHTML = '';
+                laminationSelect.appendChild(defaultOption);
+
+                // Add lamination options
+                data.additions.laminations.forEach(lamination => {
+                  const option = document.createElement('option');
+                  option.value = lamination.value;
+                  option.textContent = lamination.display_text;
+                  {% if is_edit %}
+                  if (lamination.value === '{{ job.lamination|escapejs }}') {
+                    option.selected = true;
+                  }
+                  {% endif %}
+                  laminationSelect.appendChild(option);
+                });
+              }
+            }
+            
+            // Populate envelope size dropdown
+            if (data.additions.envelopes && data.additions.envelopes.length > 0) {
+              const envelopeSelect = document.getElementById('enveSizeInput');
+              if (envelopeSelect) {
+                // Keep the default empty option
+                const defaultOption = envelopeSelect.options[0];
+                envelopeSelect.innerHTML = '';
+                envelopeSelect.appendChild(defaultOption);
+
+                // Add envelope options
+                data.additions.envelopes.forEach(envelope => {
+                  const option = document.createElement('option');
+                  option.value = envelope.value;
+                  option.textContent = envelope.display_text;
+                  {% if is_edit %}
+                  if (envelope.value === '{{ job.enve_size|escapejs }}') {
+                    option.selected = true;
+                  }
+                  {% endif %}
+                  envelopeSelect.appendChild(option);
+                });
+              }
+            }
+          }
+        })
+        .catch(error => console.error('Error loading additions:', error));
+    }
+    
+    // Function to load stock
+    function loadStock() {
+      fetch('/management/api/stock/')
+        .then(response => response.json())
+        .then(data => {
+          if (data.success && data.stock) {
+            // Update relevant dropdowns with stock data
+            console.log('Stock loaded:', data.stock);
+          }
+        })
+        .catch(error => console.error('Error loading stock:', error));
+    }
+    
+    {% if is_edit %}
+    // Function to set edit mode values
+    function setEditModeValues() {
+      // Set supplier dropdown values if available
+      {% if job.ctp %}
+      setTimeout(() => {
+        const ctpSelect = document.getElementById('ctpByInput');
+        if (ctpSelect) {
+          for (let option of ctpSelect.options) {
+            if (option.value === '{{ job.ctp|escapejs }}') {
+              option.selected = true;
+              break;
+            }
+          }
+        }
+      }, 1000);
+      {% endif %}
+      
+      {% if job.paper_by %}
+      setTimeout(() => {
+        const paperSelect = document.getElementById('paperByInput');
+        if (paperSelect) {
+          for (let option of paperSelect.options) {
+            if (option.value === '{{ job.paper_by|escapejs }}') {
+              option.selected = true;
+              break;
+            }
+          }
+        }
+      }, 1000);
+      {% endif %}
+    }
+    {% endif %}
+
+    // Function to get CSRF token
+    function getCsrfToken() {
+      // Get CSRF token from cookie or form
+      const csrfInput = document.querySelector('[name=csrfmiddlewaretoken]');
+      if (csrfInput) {
+        return csrfInput.value;
+      }
+      
+      // Fallback: try to get from cookie
+      const cookies = document.cookie.split(';');
+      for (let cookie of cookies) {
+        const [name, value] = cookie.trim().split('=');
+        if (name === 'csrftoken') {
+          return value;
+        }
+      }
+      
+      return '';
+    }
+
+    // Function to fetch suppliers from API
+    function fetchSuppliers(type, elementId) {
+      fetch(`/management/api/suppliers/?type=${type}`)
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            const select = document.getElementById(elementId);
+            // Keep the "Party" option
+            const partyOption = select.options[0];
+            select.innerHTML = '';
+            select.appendChild(partyOption);
+
+            data.suppliers.forEach(supplier => {
+              const option = document.createElement('option');
+              option.value = supplier.name;
+              option.textContent = supplier.name;
+              // Set "Party" as default if it exists in the suppliers list
+              if (supplier.name === 'Party') {
+                option.selected = true;
+              }
+              select.appendChild(option);
+            });
+          }
+        })
+        .catch(error => console.error(`Error loading ${type} suppliers:`, error));
+    }
+
+    // Function to generate job number
+    function generateJobNumber() {
+      // Show spinner
+      jobNoSpinner.classList.remove('hidden');
+      clearJobNoMessages();
+
+      fetch('/jobs/api/generate-job-number/', {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-CSRFToken': getCsrfToken()
+        }
+      })
+        .then(response => response.json())
+        .then(data => {
+          // Hide spinner
+          jobNoSpinner.classList.add('hidden');
+
+          if (data.success) {
+            if (jobNoInput) {
+              jobNoInput.value = data.job_number;
+            }
+          } else {
+            showJobNoError(data.message || 'Failed to generate job number');
+          }
+        })
+        .catch(error => {
+          // Hide spinner
+          jobNoSpinner.classList.add('hidden');
+          console.error('Error generating job number:', error);
+          showJobNoError('Error generating job number');
+        });
+    }
+
+    // Function to fetch user details
+    function fetchUserDetails(query) {
+      if (!query.trim()) {
+        clearUserMessages();
+        clearUserData();
+        return;
+      }
+
+      // Show spinner
+      document.getElementById('userIdSpinner').classList.remove('hidden');
+
+      fetch(`/accounts/api/search-customer/?q=${encodeURIComponent(query)}`)
+        .then(response => response.json())
+        .then(data => {
+          // Hide spinner
+          document.getElementById('userIdSpinner').classList.add('hidden');
+
+          if (data.success) {
+            // Update user ID and press name fields
+            const topUserIdInput = document.getElementById('topUserIdInput');
+            const pressNameInput = document.getElementById('pressNameInput');
+            
+            if (topUserIdInput) {
+              topUserIdInput.value = data.customer.customer_id;
+            }
+            
+            if (pressNameInput) {
+              pressNameInput.value = data.customer.press_name;
+            }
+
+            // Show customer info below User ID
+            const userIdDisplay = document.getElementById('userIdDisplay');
+            userIdDisplay.textContent = data.customer.press_name;
+            userIdDisplay.classList.remove('hidden');
+            clearUserMessages();
+          } else {
+            showUserError(data.message);
+            clearUserData();
+          }
+        })
+        .catch(error => {
+          // Hide spinner
+          document.getElementById('userIdSpinner').classList.add('hidden');
+          console.error('Error fetching customer details:', error);
+          showUserError('Error fetching customer details');
+          clearUserData();
+        });
+    }
+
+    function showUserError(message) {
+      userIdError.textContent = message;
+      userIdError.classList.remove('hidden');
+      userIdSuccess.classList.add('hidden');
+    }
+
+    function showUserSuccess(message) {
+      userIdSuccess.textContent = message;
+      userIdSuccess.classList.remove('hidden');
+      userIdError.classList.add('hidden');
+    }
+
+    function clearUserMessages() {
+      userIdError.classList.add('hidden');
+      userIdSuccess.classList.add('hidden');
+    }
+
+    function clearUserData() {
+      const pressNameInput = document.getElementById('pressNameInput');
+      if (pressNameInput) {
+        pressNameInput.value = '';
+      }
+      const userIdDisplay = document.getElementById('userIdDisplay');
+      if (userIdDisplay) {
+        userIdDisplay.classList.add('hidden');
+      }
+    }
+
+    // Job Number message functions
+    function showJobNoError(message) {
+      jobNoError.textContent = message;
+      jobNoError.classList.remove('hidden');
+      jobNoSuccess.classList.add('hidden');
+    }
+
+    function showJobNoSuccess(message) {
+      jobNoSuccess.textContent = message;
+      jobNoSuccess.classList.remove('hidden');
+      jobNoError.classList.add('hidden');
+    }
+
+    function clearJobNoMessages() {
+      jobNoError.classList.add('hidden');
+      jobNoSuccess.classList.add('hidden');
+    }
+
+    // Add event listener to User ID input with debouncing
+    userIdInput.addEventListener('input', function () {
+      clearTimeout(fetchTimeout);
+      const query = this.value.trim();
+
+      if (query) {
+        fetchTimeout = setTimeout(() => {
+          fetchUserDetails(query);
+        }, 500); // 500ms delay for debouncing
+      } else {
+        clearUserMessages();
+        clearUserData();
+      }
+    });
+
+    // Add event listener to Press Name input with debouncing
+    pressNameInput.addEventListener('input', function () {
+      clearTimeout(fetchTimeout);
+      const query = this.value.trim();
+
+      if (query) {
+        fetchTimeout = setTimeout(() => {
+          fetchUserDetails(query);
+        }, 500); // 500ms delay for debouncing
+      } else {
+        clearUserMessages();
+        // Don't clear user data when typing in press name field
+      }
+    });
+
+    // Function to calculate total amount
+    function calculateTotal() {
+      let total = 0;
+      costInputs.forEach(input => {
+        const value = parseFloat(input.value) || 0;
+        total += value;
+      });
+      totalAmountField.value = total.toFixed(2);
+      calculateBalance();
+    }
+
+    // Function to calculate balance amount
+    function calculateBalance() {
+      const total = parseFloat(totalAmountField.value) || 0;
+      const received = parseFloat(receivedAmountField.value) || 0;
+      const balance = total - received;
+      balanceAmountField.value = balance.toFixed(2);
+    }
+
+    // Add event listeners to cost inputs
+    costInputs.forEach(input => {
+      input.addEventListener('input', calculateTotal);
+    });
+
+    // Add event listener to received amount
+    receivedAmountField.addEventListener('input', calculateBalance);
+
+    // Form validation
+    const form = document.querySelector('form');
+    form.addEventListener('submit', function (e) {
+      const userID = document.querySelector('input[name="user_id"]').value;
+      const pressName = document.querySelector('input[name="press_name"]').value;
+
+      if (!userID.trim()) {
+        alert('Please enter User ID');
+        e.preventDefault();
+        return;
+      }
+
+      if (!pressName.trim()) {
+        alert('Please enter Press Name');
+        e.preventDefault();
+        return;
+      }
+      
+      // Copy values from top section to form fields before submission
+      const topUserIdValue = document.getElementById('topUserIdInput').value;
+      const topJobNoValue = document.getElementById('topJobNoInput').value;
+      const topDateValue = document.getElementById('topDateInput').value;
+      
+      // Create hidden inputs to ensure values are submitted
+      const hiddenUserIdInput = document.createElement('input');
+      hiddenUserIdInput.type = 'hidden';
+      hiddenUserIdInput.name = 'user_id_final';
+      hiddenUserIdInput.value = topUserIdValue;
+      form.appendChild(hiddenUserIdInput);
+      
+      const hiddenJobNoInput = document.createElement('input');
+      hiddenJobNoInput.type = 'hidden';
+      hiddenJobNoInput.name = 'job_no_final';
+      hiddenJobNoInput.value = topJobNoValue;
+      form.appendChild(hiddenJobNoInput);
+      
+      const hiddenDateInput = document.createElement('input');
+      hiddenDateInput.type = 'hidden';
+      hiddenDateInput.name = 'date_final';
+      hiddenDateInput.value = topDateValue;
+      form.appendChild(hiddenDateInput);
+    });
+    
+    // Arrow key navigation
+    const formInputs = Array.from(form.querySelectorAll('input, select, textarea')).filter(input => {
+      return input.type !== 'hidden' && !input.disabled && input.name !== 'csrfmiddlewaretoken';
+    });
+    
+    formInputs.forEach((input, index) => {
+      input.addEventListener('keydown', function(e) {
+        // Arrow key navigation
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          const nextInput = formInputs[index + 1];
+          if (nextInput) {
+            nextInput.focus();
+          }
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const prevInput = formInputs[index - 1];
+          if (prevInput) {
+            prevInput.focus();
+          }
+        }
+      });
+    });
+    
+    // Add User Modal function
+    window.openAddUserModal = function() {
+      // Show the add user modal
+      document.getElementById('addUserModal').classList.remove('hidden');
+    };
+    
+    // Function to close the add user modal
+    window.closeAddUserModal = function() {
+      document.getElementById('addUserModal').classList.add('hidden');
+    };
+    
+    // Function to handle add user form submission
+    window.handleAddUserSubmit = function(event) {
+      event.preventDefault();
+      
+      // Clear previous errors
+      document.querySelectorAll('.field-error').forEach(el => {
+        el.classList.add('hidden');
+        el.textContent = '';
+      });
+      document.querySelectorAll('.error-message').forEach(el => el.remove());
+      
+      const form = document.getElementById('addUserModalForm');
+      const formData = new FormData(form);
+      
+      // Get CSRF token
+      const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+      
+      fetch('/accounts/add-user/', {
+        method: 'POST',
+        body: formData,
+        credentials: 'same-origin',
+        headers: {
+          'X-CSRFToken': csrfToken,
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          // Close modal
+          closeAddUserModal();
+          
+          // Show success message
+          alert(data.message);
+          
+          // Reset form
+          form.reset();
+          document.getElementById('addStaffTypeGroup').classList.add('hidden');
+          document.getElementById('addCustomerTypeGroup').classList.remove('hidden');
+          // Set role back to Customer and show customer type
+          document.getElementById('addUserRole').value = 'Customer';
+          document.getElementById('addCustomerTypeGroup').classList.remove('hidden');
+        } else {
+          // Display errors
+          if (data.errors) {
+            // Show error message at the top of the form if there's a general message
+            if (data.message) {
+              const formElement = document.getElementById('addUserModalForm');
+              const errorDiv = document.createElement('div');
+              errorDiv.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 error-message';
+              errorDiv.textContent = data.message;
+              formElement.prepend(errorDiv);
+            }
+            
+            // Display field-specific errors
+            for (const [field, errors] of Object.entries(data.errors)) {
+              let errorElementId = `addUser${field.charAt(0).toUpperCase() + field.slice(1)}Error`;
+              if (field === 'role') {
+                errorElementId = 'addUserRoleError';
+              } else if (field === 'customer_type') {
+                errorElementId = 'addCustomerTypeError';
+              } else if (field === 'staff_type') {
+                errorElementId = 'addStaffTypeError';
+              } else if (field === '__all__') {
+                // Handle non-field errors
+                const formElement = document.getElementById('addUserModalForm');
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 error-message';
+                errorDiv.textContent = errors.join(', ');
+                formElement.prepend(errorDiv);
+                continue;
+              }
+              
+              const errorElement = document.getElementById(errorElementId);
+              if (errorElement) {
+                errorElement.textContent = errors.join(', ');
+                errorElement.classList.remove('hidden');
+              } else {
+                // If we can't find a specific error element, show it as a general error
+                const formElement = document.getElementById('addUserModalForm');
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 error-message';
+                errorDiv.textContent = `${field}: ${errors.join(', ')}`;
+                formElement.prepend(errorDiv);
+              }
+            }
+          } else if (data.message) {
+            // Show general error message
+            const formElement = document.getElementById('addUserModalForm');
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 error-message';
+            errorDiv.textContent = data.message;
+            formElement.prepend(errorDiv);
+          } else {
+            alert('Error adding user: ' + (data.message || 'Unknown error'));
+          }
+        }
+      })
+      .catch(error => {
+        console.error('Network error or parsing error:', error);
+        
+        // Show general error message
+        const formElement = document.getElementById('addUserModalForm');
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 error-message';
+        errorDiv.textContent = `Error: ${error.message}. Please check the console for more details and try again.`;
+        formElement.prepend(errorDiv);
+      });
+    };
+    
+    // Handle role selection in add user form (simplified for customer only)
+    window.handleRoleChange = function() {
+      // Always show customer type group and hide staff type group
+      document.getElementById('addStaffTypeGroup').classList.add('hidden');
+      document.getElementById('addCustomerTypeGroup').classList.remove('hidden');
+    };
+    
+    // Initialize the form to show customer type by default
+    document.addEventListener('DOMContentLoaded', function() {
+      // Set role to Customer by default
+      const roleSelect = document.getElementById('addUserRole');
+      if (roleSelect) {
+        roleSelect.value = 'Customer';
+        
+        // Show customer type group
+        document.getElementById('addCustomerTypeGroup').classList.remove('hidden');
+        document.getElementById('addStaffTypeGroup').classList.add('hidden');
+      }
+    });
+  });
+</script>
+
+<!-- Add User Modal -->
+<div id="addUserModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+  <div class="flex items-center justify-center min-h-screen p-4">
+    <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full">
+      <div class="flex justify-between items-center p-6 border-b">
+        <h3 class="text-lg font-semibold text-gray-900">Add New Customer</h3>
+        <button onclick="closeAddUserModal()" class="text-gray-400 hover:text-gray-600">
+          <i class="fas fa-times text-xl"></i>
+        </button>
+      </div>
+      <form id="addUserModalForm" class="p-6 space-y-4" onsubmit="handleAddUserSubmit(event)">
+        {% csrf_token %}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Role</label>
+            <select name="role" id="addUserRole" class="border rounded px-3 py-2 w-full" required onchange="handleRoleChange()">
+              <option value="Customer" selected>Customer</option>
+            </select>
+            <p id="addUserRoleError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+          </div>
+
+          <!-- Hidden Staff Type Group -->
+          <div id="addStaffTypeGroup" class="hidden">
+            <label class="block font-medium text-gray-700 mb-1">Staff Type</label>
+            <select name="staff_type" id="addStaffType" class="border rounded px-3 py-2 w-full">
+              <option value="">Select Staff Type</option>
+              <option value="Manager">Manager</option>
+              <option value="Accountant">Accountant</option>
+              <option value="Operator">Operator</option>
+              <option value="Helper">Helper</option>
+            </select>
+            <p id="addStaffTypeError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+          </div>
+
+          <div id="addCustomerTypeGroup">
+            <label class="block font-medium text-gray-700 mb-1">Customer Type</label>
+            <select name="customer_type" id="addCustomerType" class="border rounded px-3 py-2 w-full" required>
+              <option value="">Select Customer Type</option>
+              <option value="Credit">Credit</option>
+              <option value="Short Credit">Short Credit</option>
+              <option value="Temporary">Temporary</option>
+              <option value="Received">Received</option>
+            </select>
+            <p id="addCustomerTypeError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+          </div>
+
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">First Name</label>
+            <input type="text" name="first_name" id="addUserFirstName" placeholder="First Name"
+              class="border rounded px-3 py-2 w-full" required>
+            <p id="addUserFirstNameError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+          </div>
+
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Last Name</label>
+            <input type="text" name="last_name" id="addUserLastName" placeholder="Last Name"
+              class="border rounded px-3 py-2 w-full" required>
+            <p id="addUserLastNameError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="block font-medium text-gray-700 mb-1">Email</label>
+            <input type="email" name="email" id="addUserEmail" placeholder="Email"
+              class="border rounded px-3 py-2 w-full" required>
+            <p id="addUserEmailError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+          </div>
+
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">WhatsApp Number</label>
+            <input type="text" name="whatsapp_number" id="addUserWhatsApp" placeholder="+91XXXXXXXXXX"
+              class="border rounded px-3 py-2 w-full">
+            <p id="addUserWhatsAppError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+          </div>
+
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Press Name</label>
+            <input type="text" name="press_name" id="addUserPressName" placeholder="Press/Business Name"
+              class="border rounded px-3 py-2 w-full">
+            <p id="addUserPressNameError" class="text-red-500 text-xs mt-1 hidden field-error"></p>
+          </div>
+        </div>
+
+        <div class="flex justify-end space-x-3 pt-4">
+          <button type="button" onclick="closeAddUserModal()"
+            class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">
+            Cancel </button>
+          <button type="submit" class="px-4 py-2 bg-[#9966CC] text-white rounded-lg hover:bg-[#7a4da3]">
+            Create User </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

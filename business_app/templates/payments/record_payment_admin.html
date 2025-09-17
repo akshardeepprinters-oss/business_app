@@ -1,0 +1,677 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Record Payment{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                colors: {
+                    primary: '#9966CC',
+                },
+                boxShadow: {
+                    'soft': '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                    'soft-md': '0 6px 10px -1px rgba(0, 0, 0, 0.1), 0 4px 6px -1px rgba(0, 0, 0, 0.05)',
+                    'soft-lg': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+                }
+            }
+        }
+    }
+</script>
+<style>
+    body {
+        background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+        min-height: 100vh;
+    }
+    
+    .form-input, .form-select {
+        transition: all 0.3s ease;
+    }
+    
+    .form-input:focus, .form-select:focus {
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(153, 102, 204, 0.1);
+        border-color: #9966CC;
+    }
+    
+    .btn-primary {
+        transition: all 0.3s ease;
+        background: linear-gradient(to right, #9966CC, #8a5cc5);
+    }
+    
+    .btn-primary:hover {
+        background: linear-gradient(to right, #8a5cc5, #7c52b8);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(153, 102, 204, 0.2);
+    }
+    
+    .job-table tr {
+        transition: background-color 0.2s ease;
+    }
+    
+    .animate-spin {
+        animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    
+    .balance-highlight {
+        background: linear-gradient(to right, rgba(153, 102, 204, 0.05), rgba(153, 102, 204, 0.02));
+        border-left: 4px solid #9966CC;
+    }
+    
+    .info-card {
+        background: linear-gradient(to right, rgba(153, 102, 204, 0.03), rgba(153, 102, 204, 0.01));
+        border-left: 4px solid #9966CC;
+    }
+    
+    .payment-container {
+        display: flex;
+        gap: 1.5rem;
+        margin-top: 1rem;
+    }
+    
+    .payment-form-sidebar {
+        flex: 0 0 380px;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        padding: 1.5rem;
+        height: fit-content;
+        position: sticky;
+        top: 1rem;
+    }
+    
+    .payment-content {
+        flex: 1;
+        min-width: 0;
+    }
+    
+    .payment-card {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-group {
+        margin-bottom: 1.25rem;
+    }
+    
+    .form-label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: 600;
+        color: #374151;
+        font-size: 1rem;
+    }
+    
+    .form-input, .form-select {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        border: 2px solid #e5e7eb;
+        border-radius: 0.5rem;
+        font-size: 1rem;
+        transition: all 0.2s ease;
+    }
+    
+    .form-input:focus, .form-select:focus {
+        outline: none;
+        border-color: #9966CC;
+        box-shadow: 0 0 0 3px rgba(153, 102, 204, 0.1);
+    }
+    
+    .form-input.error {
+        border-color: #ef4444;
+    }
+    
+    .error-message {
+        color: #ef4444;
+        font-size: 0.875rem;
+        margin-top: 0.25rem;
+    }
+    
+    .btn-primary {
+        background-color: #9966CC;
+        color: white;
+        padding: 0.75rem 1rem;
+        border-radius: 0.5rem;
+        font-weight: 600;
+        border: none;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        width: 100%;
+        font-size: 1rem;
+    }
+    
+    .btn-primary:hover {
+        background-color: #8a5cc5;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(153, 102, 204, 0.2);
+    }
+    
+    .amount-field {
+        position: relative;
+    }
+    
+    .amount-field .currency-symbol {
+        position: absolute;
+        top: 50%;
+        left: 0.75rem;
+        transform: translateY(-50%);
+        color: #6b7280;
+        font-weight: 600;
+        font-size: 1rem;
+    }
+    
+    .amount-field input {
+        padding-left: 1.75rem;
+    }
+    
+    .job-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        border: 1px solid #e5e7eb;
+        border-radius: 0.5rem;
+        overflow: hidden;
+    }
+    
+    .job-table th {
+        background-color: #f9fafb;
+        text-align: left;
+        padding: 0.75rem 1rem;
+        font-weight: 600;
+        color: #9966CC;
+        border-bottom: 1px solid #e5e7eb;
+        font-size: 0.875rem;
+    }
+    
+    .job-table td {
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid #e5e7eb;
+        font-size: 1rem;
+    }
+    
+    .job-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+    
+    .job-table tr:hover {
+        background-color: #f9fafb;
+    }
+    
+    .job-checkbox {
+        transform: scale(1.1);
+    }
+    
+    .balance-highlight {
+        background-color: #f3e8ff;
+        border: 1px solid #e9d5ff;
+        border-radius: 0.5rem;
+        padding: 1rem;
+        margin: 1rem 0;
+    }
+    
+    .balance-highlight .amount {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: #9966CC;
+    }
+    
+    .section-title {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: #374151;
+        margin-bottom: 1rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid #e9d5ff;
+    }
+    
+    .history-item {
+        padding: 0.65rem;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    
+    .history-item:last-child {
+        border-bottom: none;
+    }
+    
+    .status-badge {
+        display: inline-block;
+        padding: 0.2rem 0.65rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+    
+    .status-approved {
+        background-color: #dcfce7;
+        color: #16a34a;
+    }
+    
+    .status-pending {
+        background-color: #fef3c7;
+        color: #d97706;
+    }
+    
+    .status-rejected {
+        background-color: #fee2e2;
+        color: #dc2626;
+    }
+    
+    .sidebar-section {
+        margin-bottom: 1.5rem;
+    }
+    
+    .sidebar-section:last-child {
+        margin-bottom: 0;
+    }
+    
+    .sidebar-title {
+        font-size: 1.125rem;
+        font-weight: 600;
+        color: #374151;
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    
+    @media (max-width: 1024px) {
+        .payment-container {
+            flex-direction: column;
+        }
+        
+        .payment-form-sidebar {
+            position: static;
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block page_content %}
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Record New Payment</h1>
+            <p class="text-gray-600 mt-1">Enter payment details for customer</p>
+        </div>
+        <a href="{% url 'payments:payment_history_admin' %}" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg shadow-soft hover:shadow-soft-md transition-all duration-200">
+            <i class="fas fa-history mr-2"></i>Payment History
+        </a>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="mb-4 p-4 rounded-lg {% if message.tags == 'error' %}
+                bg-red-50 border border-red-200 text-red-700
+                {% elif message.tags == 'success' %}
+                bg-green-50 border border-green-200 text-green-700
+                {% else %}
+                bg-blue-50 border border-blue-200 text-blue-700
+                {% endif %} shadow-soft">
+                <div class="flex items-center">
+                    <i class="fas {% if message.tags == 'error' %}
+                        fa-exclamation-circle
+                        {% elif message.tags == 'success' %}
+                        fa-check-circle
+                        {% else %}
+                        fa-info-circle
+                        {% endif %} mr-2"></i>
+                    {{ message }}
+                </div>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="flex flex-col lg:flex-row gap-6">
+        <!-- Sidebar Form -->
+        <div class="w-full lg:w-1/3 bg-white rounded-xl shadow-soft-lg p-6 h-fit lg:sticky top-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-6 pb-3 border-b border-gray-200">Payment Details</h2>
+            
+            <form method="post" id="paymentForm">
+                {% csrf_token %}
+                
+                <div class="mb-6">
+                    <div class="mb-4">
+                        <label for="{{ form.user_id.id_for_label }}" class="block text-gray-700 font-medium mb-2">
+                            <i class="fas fa-user mr-2 text-primary"></i>Customer
+                        </label>
+                        <select name="{{ form.user_id.name }}" id="{{ form.user_id.id_for_label }}" class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary form-select" required>
+                            <option value="">Select a customer...</option>
+                            {% for choice in form.user_id.field.choices %}
+                                {% if choice.0 %}
+                                    <option value="{{ choice.0 }}" {% if form.user_id.value == choice.0 %}selected{% endif %}>
+                                        {{ choice.1 }}
+                                    </option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                        {% if form.user_id.errors %}
+                            <div class="error-message">
+                                {% for error in form.user_id.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="press_name" class="block text-gray-700 font-medium mb-2">
+                            <i class="fas fa-building mr-2 text-primary"></i>Press Name
+                        </label>
+                        <input type="text" id="press_name" name="press_name" class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary form-input" placeholder="Enter press name">
+                    </div>
+                </div>
+                
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4 pb-2 border-b border-gray-200">Payment Information</h3>
+                    
+                    <div class="mb-4">
+                        <label class="block text-gray-700 font-medium mb-2">Payment Mode</label>
+                        {{ form.payment_mode }}
+                        {% if form.payment_mode.errors %}
+                            <div class="error-message">{{ form.payment_mode.errors }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="block text-gray-700 font-medium mb-2">Amount (₹)</label>
+                        <div class="relative">
+                            {{ form.amount }}
+                        </div>
+                        {% if form.amount.errors %}
+                            <div class="error-message">{{ form.amount.errors }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="block text-gray-700 font-medium mb-2">Payment Date</label>
+                        <input type="date" name="payment_date" id="payment_date" class="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-soft focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary form-input" value="{{ today_date|date:'Y-m-d' }}">
+                    </div>
+                </div>
+                
+                <div class="mb-6">
+                    <div class="balance-highlight rounded-lg p-4 mb-4 shadow-soft">
+                        <div class="flex justify-between items-center">
+                            <span class="font-medium text-gray-700">Remaining Balance: (एकूण बाकी)</span>
+                            <span class="text-xl font-bold text-primary" id="remaining_balance">₹0.00</span>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2 w-full">
+                        <i class="fas fa-save mr-2"></i>Record Payment
+                    </button>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="w-full lg:w-2/3">
+            <!-- Pending Jobs Card -->
+            <div class="bg-white rounded-xl shadow-soft-lg p-6 mb-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 pb-3 border-b border-gray-200">Pending Jobs</h2>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full border border-gray-200 rounded-lg overflow-hidden job-table">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-center font-semibold text-primary">
+                                    <input type="checkbox" id="select-all-jobs" class="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary job-checkbox">
+                                </th>
+                                <th class="px-4 py-3 text-center font-semibold text-primary">Job No.</th>
+                                <th class="px-4 py-3 text-center font-semibold text-primary">Date</th>
+                                <th class="px-4 py-3 text-center font-semibold text-primary">Size</th>
+                                <th class="px-4 py-3 text-center font-semibold text-primary">Paper</th>
+                                <th class="px-4 py-3 text-center font-semibold text-primary">Total</th>
+                                <th class="px-4 py-3 text-center font-semibold text-primary">Paid (जमा)</th>
+                                <th class="px-4 py-3 text-center font-semibold text-primary">Balance (बाकी)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="job-list-body" class="divide-y divide-gray-200">
+                            <tr>
+                                <td colspan="8" class="px-4 py-8 text-center text-gray-500">
+                                    Select a customer to view their pending jobs
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Info Card -->
+            <div class="info-card rounded-xl p-5 shadow-soft-lg">
+                <div class="flex items-start">
+                    <i class="fas fa-info-circle text-primary text-xl mr-3 mt-1"></i>
+                    <div>
+                        <h3 class="font-semibold text-gray-800 text-lg">Admin Mode</h3>
+                        <p class="text-gray-600 mt-2">
+                            Payment will be automatically approved and customer balance will be updated immediately.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize elements
+    const form = document.getElementById('paymentForm');
+    const amountInput = document.getElementById('{{ form.amount.id_for_label }}');
+    const customerSelect = document.getElementById('{{ form.user_id.id_for_label }}');
+    const pressNameInput = document.getElementById('press_name');
+    const jobTableBody = document.getElementById('job-list-body');
+    const selectAllCheckbox = document.getElementById('select-all-jobs');
+    const remainingBalanceElement = document.getElementById('remaining_balance');
+    
+    // Set today's date as default
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('payment_date').value = today;
+    
+    // Get CSRF token from cookie
+    function getCsrfToken() {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, 10) === 'csrftoken=') {
+                    cookieValue = decodeURIComponent(cookie.substring(10));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    // Add event listener to User ID select
+    customerSelect.addEventListener('change', function() {
+        const selectedOption = this.options[this.selectedIndex];
+        if (selectedOption && selectedOption.value) {
+            // Get the customer ID (username) from the option text (format: "username - press_name")
+            const optionText = selectedOption.text;
+            const customerId = optionText.includes(' - ') ? optionText.split(' - ')[0] : optionText;
+            const pressName = optionText.includes(' - ') ? optionText.split(' - ')[1] : '';
+            
+            // Set press name field
+            if (pressNameInput) {
+                pressNameInput.value = pressName;
+            }
+            
+            // Fetch jobs for this user using the customer ID
+            fetchUserJobs(customerId);
+        } else {
+            // Clear fields when no user is selected
+            if (pressNameInput) {
+                pressNameInput.value = '';
+            }
+            jobTableBody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-gray-500">Select a customer to view their pending jobs</td></tr>';
+            remainingBalanceElement.textContent = '₹0.00';
+        }
+    });
+    
+    // Fetch user jobs from server
+    function fetchUserJobs(userId) {
+        jobTableBody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center"><div class="flex justify-center"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div></td></tr>';
+        
+        fetch(`/payments/api/get-user-jobs/?user_id=${encodeURIComponent(userId)}`, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': getCsrfToken()
+            }
+        })
+        .then(response => {
+            // Handle authentication issues
+            if (response.status === 403 || response.status === 401) {
+                throw new Error('Session expired. Please log in again.');
+            }
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                // Update press name field
+                if (data.press_name && pressNameInput) {
+                    pressNameInput.value = data.press_name;
+                }
+                
+                const jobs = data.jobs || [];
+                
+                if (jobs.length) {
+                    let tableContent = '';
+                    let totalBalance = 0;
+                    
+                    jobs.forEach(job => {
+                        totalBalance += job.balance;
+                        tableContent += `
+                            <tr>
+                                <td class="px-4 py-3">
+                                    <input type="checkbox" class="job-checkbox h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary" value="${job.id}" data-balance="${job.balance}">
+                                </td>
+                                <td class="px-4 py-3 font-medium">${job.job_no}</td>
+                                <td class="px-4 py-3">${job.date}</td>
+                                <td class="px-4 py-3">${job.size}</td>
+                                <td class="px-4 py-3">${job.paper}</td>
+                                <td class="px-4 py-3 text-center">₹${job.total.toFixed(2)}</td>
+                                <td class="px-4 py-3 text-center text-green-600">₹${job.received.toFixed(2)}</td>
+                                <td class="px-4 py-3 text-center text-red-600">₹${job.balance.toFixed(2)}</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    jobTableBody.innerHTML = tableContent;
+                    remainingBalanceElement.textContent = `₹${totalBalance.toFixed(2)}`;
+                    
+                    // Add event listeners to job checkboxes
+                    document.querySelectorAll('.job-checkbox').forEach(checkbox => {
+                        checkbox.addEventListener('change', updateSelectedBalance);
+                    });
+                    
+                    // Handle select all checkbox
+                    if (selectAllCheckbox) {
+                        selectAllCheckbox.addEventListener('change', function() {
+                            const isChecked = this.checked;
+                            document.querySelectorAll('.job-checkbox:not(#select-all-jobs)').forEach(checkbox => {
+                                checkbox.checked = isChecked;
+                            });
+                            updateSelectedBalance();
+                        });
+                    }
+                } else {
+                    jobTableBody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-gray-500">No pending jobs found for this customer</td></tr>';
+                    remainingBalanceElement.textContent = '₹0.00';
+                }
+            } else {
+                jobTableBody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-red-500">${data.error || 'Error loading jobs'}</td></tr>`;
+                remainingBalanceElement.textContent = '₹0.00';
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching jobs:', error);
+            jobTableBody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-red-500">Error: ' + error.message + '</td></tr>';
+            remainingBalanceElement.textContent = '₹0.00';
+        });
+    }
+    
+    // Update selected balance based on checked jobs
+    function updateSelectedBalance() {
+        let totalSelectedBalance = 0;
+        document.querySelectorAll('.job-checkbox:checked:not(#select-all-jobs)').forEach(checkbox => {
+            totalSelectedBalance += parseFloat(checkbox.dataset.balance);
+        });
+        remainingBalanceElement.textContent = `₹${totalSelectedBalance.toFixed(2)}`;
+    }
+    
+    // Handle amount input formatting
+    if (amountInput) {
+        amountInput.addEventListener('input', function() {
+            let value = this.value;
+            // Remove non-numeric characters except decimal point
+            value = value.replace(/[^\d.]/g, '');
+            // Ensure only one decimal point
+            const parts = value.split('.');
+            if (parts.length > 2) {
+                value = parts[0] + '.' + parts.slice(1).join('');
+            }
+            // Limit to 2 decimal places
+            if (parts.length === 2 && parts[1].length > 2) {
+                value = parts[0] + '.' + parts[1].substring(0, 2);
+            }
+            this.value = value;
+        });
+    }
+    
+    // Form validation
+    form.addEventListener('submit', function(e) {
+        let isValid = true;
+        
+        // Clear previous errors
+        document.querySelectorAll('.form-input, .form-select').forEach(input => {
+            input.classList.remove('error');
+        });
+        document.querySelectorAll('.error-message').forEach(msg => {
+            if (msg.parentNode) {
+                msg.parentNode.removeChild(msg);
+            }
+        });
+        
+        // Validate customer selection
+        if (!customerSelect.value) {
+            customerSelect.classList.add('error');
+            const errorMsg = document.createElement('div');
+            errorMsg.className = 'error-message';
+            errorMsg.textContent = 'Please select a customer';
+            customerSelect.parentNode.appendChild(errorMsg);
+            isValid = false;
+        }
+        
+        // Validate amount
+        if (!amountInput.value || parseFloat(amountInput.value) <= 0) {
+            amountInput.classList.add('error');
+            const errorMsg = document.createElement('div');
+            errorMsg.className = 'error-message';
+            errorMsg.textContent = 'Please enter a valid amount greater than 0';
+            amountInput.parentNode.parentNode.appendChild(errorMsg);
+            isValid = false;
+        }
+        
+        if (!isValid) {
+            e.preventDefault();
+        }
+    });
+});
+</script>
+{% endblock %}
