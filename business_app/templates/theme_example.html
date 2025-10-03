@@ -1,0 +1,57 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Theme Example{% endblock %}
+
+{% block page_content %}
+<div class="card">
+  <div class="card-header">
+    <h2>Gradient Theme Example</h2>
+  </div>
+  <div class="card-body">
+    <p>This page demonstrates the gradient theme system.</p>
+    
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+      <!-- Primary Gradient Box -->
+      <div class="rounded-lg p-6 text-white" style="background: var(--primary-gradient);">
+        <h3 class="text-xl font-bold mb-2">Primary Gradient</h3>
+        <p>Start: {{ theme.primary_color_start }}</p>
+        <p>End: {{ theme.primary_color_end }}</p>
+        <p>Type: {{ theme.gradient_type }} gradient</p>
+      </div>
+      
+      <!-- Secondary Gradient Box -->
+      <div class="rounded-lg p-6 text-white" style="background: var(--secondary-gradient);">
+        <h3 class="text-xl font-bold mb-2">Secondary Gradient</h3>
+        <p>Start: {{ theme.secondary_color_start }}</p>
+        <p>End: {{ theme.secondary_color_end }}</p>
+        <p>Type: {{ theme.gradient_type }} gradient</p>
+      </div>
+    </div>
+    
+    <div class="mt-8">
+      <h3 class="text-lg font-semibold mb-4">Gradient Buttons</h3>
+      <div class="flex flex-wrap gap-4">
+        <button class="btn btn-primary">Primary Button</button>
+        <button class="btn" style="background: var(--secondary-gradient);">Secondary Button</button>
+      </div>
+    </div>
+    
+    <div class="mt-8">
+      <h3 class="text-lg font-semibold mb-4">Gradient Backgrounds</h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="p-4 rounded-lg text-white text-center" 
+             style="background: linear-gradient(135deg, #4F46E5, #7C3AED);">
+          Admin Gradient
+        </div>
+        <div class="p-4 rounded-lg text-white text-center" 
+             style="background: linear-gradient(135deg, #10B981, #06B6D4);">
+          Staff Gradient
+        </div>
+        <div class="p-4 rounded-lg text-white text-center" 
+             style="background: linear-gradient(135deg, #F59E0B, #EC4899);">
+          Customer Gradient
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

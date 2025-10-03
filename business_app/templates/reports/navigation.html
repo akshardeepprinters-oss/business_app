@@ -1,0 +1,143 @@
+<!-- Reports Navigation Menu -->
+<div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+  <h3 class="text-lg font-semibold text-gray-900 mb-4">Reports & Analytics</h3>
+  
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <!-- Job Reports -->
+    <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+      <h4 class="font-medium text-[#9966CC] mb-2">Job Reports</h4>
+      <ul class="space-y-1">
+        <li>
+          <a href="{% url 'reports:job_profitability_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-chart-line"></i> Profitability
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:jobs_completed_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-check-circle"></i> Completed Jobs
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:jobs_payment_status_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-credit-card"></i> Payment Status
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:top_customers_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-users"></i> Top Customers
+          </a>
+        </li>
+      </ul>
+    </div>
+    
+    <!-- Material Reports -->
+    <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+      <h4 class="font-medium text-[#9966CC] mb-2">Material Reports</h4>
+      <ul class="space-y-1">
+        <li>
+          <a href="{% url 'reports:paper_consumption_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-scroll"></i> Paper Consumption
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:ctp_usage_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-print"></i> CTP Usage
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:lamination_usage_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-layer-group"></i> Lamination Usage
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:envelope_jobs_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-envelope"></i> Envelope Jobs
+          </a>
+        </li>
+      </ul>
+    </div>
+    
+    <!-- Financial Reports -->
+    <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+      <h4 class="font-medium text-[#9966CC] mb-2">Financial Reports</h4>
+      <ul class="space-y-1">
+        <li>
+          <a href="{% url 'reports:sales_trends_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-chart-bar"></i> Sales Trends
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:collections_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-hand-holding-usd"></i> Collections
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:expenses_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-file-invoice-dollar"></i> Expense Breakdown
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:profit_loss_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-balance-scale"></i> Profit & Loss
+          </a>
+        </li>
+      </ul>
+    </div>
+    
+    <!-- Customer Reports -->
+    <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+      <h4 class="font-medium text-[#9966CC] mb-2">Customer Reports</h4>
+      <ul class="space-y-1">
+        <li>
+          <a href="{% url 'reports:customer_ledger_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-book"></i> Customer Ledger
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:credit_vs_cash_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-coins"></i> Credit vs Cash
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:customer_value_segmentation_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-user-tag"></i> Value Segmentation
+          </a>
+        </li>
+      </ul>
+    </div>
+    
+    <!-- Staff Reports -->
+    <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+      <h4 class="font-medium text-[#9966CC] mb-2">Staff Reports</h4>
+      <ul class="space-y-1">
+        <li>
+          <a href="{% url 'reports:staff_salary_summary_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-money-check-alt"></i> Salary Summary
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:staff_overtime_analysis_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-clock"></i> Overtime Analysis
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:staff_payouts_report' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-wallet"></i> Staff Payouts
+          </a>
+        </li>
+      </ul>
+    </div>
+    
+    <!-- Dashboard -->
+    <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+      <h4 class="font-medium text-[#9966CC] mb-2">Dashboards</h4>
+      <ul class="space-y-1">
+        <li>
+          <a href="{% url 'reports:dashboard_home' %}" class="text-gray-600 hover:text-[#9966CC] text-sm flex items-center gap-2">
+            <i class="fas fa-tachometer-alt"></i> Main Dashboard
+          </a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>

@@ -1906,7 +1906,7 @@ def stock_ink(request):
 def stock_chemicals(request):
     """Chemicals stock management"""
     stocks = Stock.objects.filter(material_type='chemicals').order_by('-created_at')
-    low_stock_items = Stock.objects.filter(material_type='chemicals', quantity__lte=models.F('reorder_level')).order_by('name')
+    low_stock_items = Stock.objects.filter(material_type='chemicals', quantity__lte=F('reorder_level')).order_by('name')
     
     if request.method == 'POST':
         # Check if this is an edit operation

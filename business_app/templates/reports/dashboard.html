@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Reports Dashboard{% endblock %}
+
+{% block extra_head %}
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .dashboard-card {
+      border-radius: 0.75rem;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      background-color: white;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    
+    .stat-card {
+      background: linear-gradient(135deg, #9966CC 0%, #7a4da3 100%);
+      color: white;
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+      text-align: center;
+      box-shadow: 0 4px 6px rgba(153, 102, 204, 0.2);
+    }
+    
+    .stat-card h3 {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin: 0.5rem 0;
+    }
+    
+    .stat-card p {
+      font-size: 1rem;
+      opacity: 0.9;
+      margin: 0;
+    }
+    
+    .chart-container {
+      position: relative;
+      height: 300px;
+      margin-top: 1rem;
+    }
+    
+    .filter-section {
+      background-color: #f8f9fa;
+      padding: 1rem;
+      border-radius: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+    
+    .filter-form {
+      display: flex;
+      gap: 1rem;
+      align-items: end;
+      flex-wrap: wrap;
+    }
+    
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      min-width: 200px;
+    }
+    
+    .filter-label {
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+      color: #495057;
+    }
+    
+    .filter-input {
+      padding: 0.5rem;
+      border: 1px solid #ced4da;
+      border-radius: 0.375rem;
+      font-size: 0.875rem;
+    }
+    
+    .filter-btn {
+      background: #9966CC;
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 0.375rem;
+      cursor: pointer;
+      font-weight: 500;
+      transition: background-color 0.2s;
+    }
+    
+    .filter-btn:hover {
+      background: #7a4da3;
+    }
+    
+    .recent-jobs-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+    }
+    
+    .recent-jobs-table th,
+    .recent-jobs-table td {
+      padding: 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid #e9ecef;
+    }
+    
+    .recent-jobs-table th {
+      background-color: #f8f9fa;
+      font-weight: 600;
+      color: #495057;
+    }
+    
+    .recent-jobs-table tr:hover {
+      background-color: #f8f9fa;
+    }
+  </style>
+{% endblock %}
+
+{% block page_content %}
+  {% include 'reports/navigation.html' %}
+  
+  <div class="dashboard-header mb-6">
+    <h2 class="text-2xl font-bold text-[#9966CC]">Reports Dashboard</h2>
+    <p class="text-gray-600">Overview of business performance and key metrics</p>
+  </div>
+
+  <!-- Date Filter Section -->
+  <div class="filter-section">
+    <form id="dashboardFilterForm" class="filter-form">
+      <div class="filter-group">
+        <label class="filter-label">Start Date</label>
+        <input type="date" id="startDate" name="start_date" value="{{ start_date|date:'Y-m-d' }}" class="filter-input">
+      </div>
+      <div class="filter-group">
+        <label class="filter-label">End Date</label>
+        <input type="date" id="endDate" name="end_date" value="{{ end_date|date:'Y-m-d' }}" class="filter-input">
+      </div>
+      <button type="submit" class="filter-btn">
+        <i class="fas fa-filter mr-2"></i>Apply Filters
+      </button>
+    </form>
+  </div>
+
+  <!-- Stats Cards -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+    <div class="stat-card">
+      <i class="fas fa-file-invoice fa-2x"></i>
+      <h3 id="totalJobs">{{ total_jobs }}</h3>
+      <p>Total Jobs</p>
+    </div>
+    <div class="stat-card">
+      <i class="fas fa-rupee-sign fa-2x"></i>
+      <h3 id="totalRevenue">₹{{ total_revenue|floatformat:2 }}</h3>
+      <p>Total Revenue</p>
+    </div>
+    <div class="stat-card">
+      <i class="fas fa-hand-holding-usd fa-2x"></i>
+      <h3 id="totalReceived">₹{{ total_received|floatformat:2 }}</h3>
+      <p>Total Received</p>
+    </div>
+    <div class="stat-card">
+      <i class="fas fa-exclamation-circle fa-2x"></i>
+      <h3 id="totalBalance">₹{{ total_balance|floatformat:2 }}</h3>
+      <p>Outstanding Balance</p>
+    </div>
+  </div>
+
+  <!-- Charts Section -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <!-- Revenue Trend Chart -->
+    <div class="dashboard-card">
+      <h3 class="text-lg font-semibold text-gray-800 mb-4">Revenue Trend</h3>
+      <div class="chart-container">
+        <canvas id="revenueTrendChart"></canvas>
+      </div>
+    </div>
+    
+    <!-- Payment Status Chart -->
+    <div class="dashboard-card">
+      <h3 class="text-lg font-semibold text-gray-800 mb-4">Payment Status</h3>
+      <div class="chart-container">
+        <canvas id="paymentStatusChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Jobs -->
+  <div class="dashboard-card">
+    <h3 class="text-lg font-semibold text-gray-800 mb-4">Recent Jobs</h3>
+    <div class="table-responsive">
+      <table class="recent-jobs-table">
+        <thead>
+          <tr>
+            <th>Job No</th>
+            <th>Date</th>
+            <th>Party Name</th>
+            <th>Details</th>
+            <th>Total</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for job in recent_jobs %}
+          <tr>
+            <td>{{ job.job_no }}</td>
+            <td>{{ job.date|date:'d M Y' }}</td>
+            <td>{{ job.party_name }}</td>
+            <td>{{ job.job_details|truncatewords:5 }}</td>
+            <td>₹{{ job.total|floatformat:2 }}</td>
+            <td>
+              {% if job.bal_amt <= 0 %}
+                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">Paid</span>
+              {% elif job.received > 0 %}
+                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">Partial</span>
+              {% else %}
+                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">Unpaid</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-4 text-gray-500">No jobs found</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Initialize charts
+  let revenueTrendChart, paymentStatusChart;
+  
+  // Function to update dashboard data
+  function updateDashboardData() {
+    const startDate = document.getElementById('startDate').value;
+    const endDate = document.getElementById('endDate').value;
+    
+    // Fetch dashboard summary data
+    fetch(`/reports/api/dashboard-summary/?start_date=${startDate}&end_date=${endDate}`)
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          // Update stats
+          document.getElementById('totalJobs').textContent = data.data.total_jobs;
+          document.getElementById('totalRevenue').textContent = '₹' + data.data.total_revenue.toFixed(2);
+          document.getElementById('totalReceived').textContent = '₹' + data.data.total_received.toFixed(2);
+          document.getElementById('totalBalance').textContent = '₹' + data.data.total_balance.toFixed(2);
+          
+          // Update charts
+          updateRevenueTrendChart(data.data.revenue_trend);
+          updatePaymentStatusChart(data.data.paid_jobs, data.data.partial_paid_jobs, data.data.unpaid_jobs);
+        }
+      })
+      .catch(error => {
+        console.error('Error fetching dashboard data:', error);
+      });
+  }
+  
+  // Function to update revenue trend chart
+  function updateRevenueTrendChart(data) {
+    const labels = data.map(item => item.month);
+    const revenues = data.map(item => item.revenue);
+    
+    if (revenueTrendChart) {
+      revenueTrendChart.destroy();
+    }
+    
+    const ctx = document.getElementById('revenueTrendChart').getContext('2d');
+    revenueTrendChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Revenue',
+          data: revenues,
+          borderColor: '#9966CC',
+          backgroundColor: 'rgba(153, 102, 204, 0.1)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: {
+              callback: function(value) {
+                return '₹' + value.toLocaleString();
+              }
+            }
+          }
+        },
+        plugins: {
+          legend: {
+            display: false
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                return '₹' + context.parsed.y.toLocaleString();
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+  
+  // Function to update payment status chart
+  function updatePaymentStatusChart(paid, partial, unpaid) {
+    if (paymentStatusChart) {
+      paymentStatusChart.destroy();
+    }
+    
+    const ctx = document.getElementById('paymentStatusChart').getContext('2d');
+    paymentStatusChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Paid', 'Partial', 'Unpaid'],
+        datasets: [{
+          data: [paid, partial, unpaid],
+          backgroundColor: [
+            '#10B981', // green
+            '#F59E0B', // yellow
+            '#EF4444'  // red
+          ],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom'
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                return `${context.label}: ${context.parsed}`;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+  
+  // Initialize dashboard
+  document.addEventListener('DOMContentLoaded', function() {
+    // Set up form submission
+    document.getElementById('dashboardFilterForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      updateDashboardData();
+    });
+    
+    // Initialize charts with initial data
+    updateDashboardData();
+  });
+</script>
+{% endblock %}
