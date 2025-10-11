@@ -1,10 +1,11 @@
 from django.db import models
 from django.conf import settings
 from accounts.models import CustomerProfile
+from core.backup_mixin import BackupMixin
 # Remove the direct import of Job to avoid circular import
 # from jobs.models import Job
 
-class Payment(models.Model):
+class Payment(BackupMixin, models.Model):
     STATUS_CHOICES = [
         ('pending', 'Pending'),
         ('approved', 'Approved'),
@@ -120,7 +121,7 @@ class Payment(models.Model):
         return self.status == 'rejected'
 
 # Create a through model to track how much of the payment was applied to each job
-class PaymentJob(models.Model):
+class PaymentJob(BackupMixin, models.Model):
     payment = models.ForeignKey(Payment, on_delete=models.CASCADE)
     job = models.ForeignKey('jobs.Job', on_delete=models.CASCADE)
     # Use string reference to avoid circular import

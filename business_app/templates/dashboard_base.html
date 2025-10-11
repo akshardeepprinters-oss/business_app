@@ -472,7 +472,12 @@
           <span>Reports</span>
         </a>
       </li>
-
+      <li>
+        <a href="{% url 'core:backup_management' %}">
+          <i class="fas fa-database"></i>
+          <span>Backup Management</span>
+        </a>
+      </li>
       {% elif user|has_group:"Staff" %}
       <!-- Staff Navigation Items -->
       <li>

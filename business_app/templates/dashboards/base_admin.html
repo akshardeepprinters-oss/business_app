@@ -10,7 +10,9 @@
   {% load custom_filters %}
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet">
   <link href="{% static 'css/modal-blur.css' %}" rel="stylesheet">
 
   <!-- Google Translate API -->
@@ -27,7 +29,8 @@
       );
     }
   </script>
-  <script type="text/javascript" src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+  <script type="text/javascript"
+    src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 
   {% block extra_head %}{% endblock %}
 
@@ -180,11 +183,11 @@
       transition: margin-left 0.3s ease;
     }
 
-    .sidebar.collapsed ~ .main-content {
+    .sidebar.collapsed~.main-content {
       margin-left: 80px;
     }
 
-    .sidebar.active ~ .main-content {
+    .sidebar.active~.main-content {
       margin-left: 0;
     }
 
@@ -198,7 +201,8 @@
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
       margin-bottom: 1rem;
       border-radius: 0.5rem;
-      height: 60px; /* Set fixed height */
+      height: 60px;
+      /* Set fixed height */
     }
 
     .topbar h3 {
@@ -236,7 +240,8 @@
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      height: 40px; /* Match height to topbar */
+      height: 40px;
+      /* Match height to topbar */
     }
 
     .logout-btn:hover {
@@ -346,7 +351,7 @@
       .main-content {
         margin-left: 0;
       }
-      
+
       .topbar {
         flex-direction: column;
         gap: 0.75rem;
@@ -414,8 +419,6 @@
     .btn-secondary:hover {
       background: #5f6169;
     }
-
-
   </style>
 </head>
 
@@ -437,43 +440,43 @@
     <ul class="sidebar-menu">
       <!-- Admin Navigation Items -->
       <li>
-        <a href="{% url 'accounts:dashboard_home' %}" 
-           class="{% if request.resolver_match.url_name == 'dashboard_home' %}active{% endif %}">
+        <a href="{% url 'accounts:dashboard_home' %}"
+          class="{% if request.resolver_match.url_name == 'dashboard_home' %}active{% endif %}">
           <i class="fas fa-home"></i>
           <span>Dashboard</span>
         </a>
       </li>
       <li>
-        <a href="{% url 'jobs:job_entry' %}" 
-           class="{% if request.resolver_match.url_name == 'job_entry' %}active{% endif %}">
+        <a href="{% url 'jobs:job_entry' %}"
+          class="{% if request.resolver_match.url_name == 'job_entry' %}active{% endif %}">
           <i class="fas fa-plus-circle"></i>
           <span>Create Job</span>
         </a>
       </li>
       <li>
-        <a href="{% url 'jobs:job_lists' %}" 
-           class="{% if request.resolver_match.url_name == 'job_lists' %}active{% endif %}">
+        <a href="{% url 'jobs:job_lists' %}"
+          class="{% if request.resolver_match.url_name == 'job_lists' %}active{% endif %}">
           <i class="fas fa-list"></i>
           <span>Job Lists</span>
         </a>
       </li>
       <li>
-        <a href="{% url 'payments:record_payment' %}" 
-           class="{% if request.resolver_match.url_name == 'record_payment' %}active{% endif %}">
+        <a href="{% url 'payments:record_payment' %}"
+          class="{% if request.resolver_match.url_name == 'record_payment' %}active{% endif %}">
           <i class="fas fa-credit-card"></i>
           <span>Record Payment</span>
         </a>
       </li>
       <li>
-        <a href="{% url 'payments:payment_history_admin' %}" 
-           class="{% if request.resolver_match.url_name == 'payment_history_admin' %}active{% endif %}">
+        <a href="{% url 'payments:payment_history_admin' %}"
+          class="{% if request.resolver_match.url_name == 'payment_history_admin' %}active{% endif %}">
           <i class="fas fa-history"></i>
           <span>Payment History</span>
         </a>
       </li>
       <li>
-        <a href="{% url 'accounts:all_users' %}" 
-           class="{% if request.resolver_match.url_name == 'all_users' %}active{% endif %}">
+        <a href="{% url 'accounts:all_users' %}"
+          class="{% if request.resolver_match.url_name == 'all_users' %}active{% endif %}">
           <i class="fas fa-users"></i>
           <span>All Users</span>
         </a>
@@ -501,6 +504,13 @@
         <a href="{% url 'management:reports_default' %}">
           <i class="fas fa-chart-bar"></i>
           <span>Reports</span>
+        </a>
+      </li>
+      
+      <li>
+        <a href="{% url 'core:backup_management' %}">
+          <i class="fas fa-database"></i>
+          <span>Backup Management</span>
         </a>
       </li>
 
@@ -563,14 +573,14 @@
       const sidebarToggle = document.getElementById("sidebarToggle");
       const mobileMenuToggle = document.getElementById("mobileMenuToggle");
       const collapseSidebar = document.getElementById("collapseSidebar");
-      
+
       // Toggle sidebar on mobile
       if (sidebarToggle) {
         sidebarToggle.addEventListener('click', function () {
           sidebar.classList.toggle("active");
         });
       }
-      
+
       if (mobileMenuToggle) {
         mobileMenuToggle.addEventListener('click', function () {
           sidebar.classList.toggle("active");
@@ -600,7 +610,7 @@
           }
         });
       });
-      
+
 
     });
   </script>

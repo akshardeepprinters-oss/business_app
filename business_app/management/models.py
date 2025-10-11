@@ -1,7 +1,8 @@
 from django.db import models
+from core.backup_mixin import BackupMixin
 
 # Create your models here.
-class Supplier(models.Model):
+class Supplier(BackupMixin, models.Model):
     SUPPLIER_TYPES = (
         ('ctp', 'CTP'),
         ('paper', 'Paper'),
@@ -22,10 +23,13 @@ class Supplier(models.Model):
         ordering = ['order_index', 'name']
     
     def __str__(self):
-        return f"{self.name} ({self.get_supplier_type_display()})"
+        supplier_type_dict = dict(self.SUPPLIER_TYPES)
+        supplier_type_value = self.supplier_type
+        supplier_type_display = supplier_type_dict.get(supplier_type_value, supplier_type_value) if supplier_type_value else supplier_type_value
+        return f"{self.name} ({supplier_type_display})"
 
 # Addition Models
-class JobSize(models.Model):
+class JobSize(BackupMixin, models.Model):
     """Job Size with height and width dimensions"""
     height = models.DecimalField(max_digits=8, decimal_places=2, help_text="Height in inches or cm")
     width = models.DecimalField(max_digits=8, decimal_places=2, help_text="Width in inches or cm")
@@ -46,7 +50,7 @@ class JobSize(models.Model):
             return f"{self.name} ({self.height} × {self.width} {self.unit})"
         return f"{self.height} × {self.width} {self.unit}"
 
-class Papers(models.Model):
+class Papers(BackupMixin, models.Model):
     """Paper specifications with height, width, and GSM"""
     height = models.DecimalField(max_digits=8, decimal_places=2, help_text="Height in inches or cm")
     width = models.DecimalField(max_digits=8, decimal_places=2, help_text="Width in inches or cm")
@@ -68,7 +72,7 @@ class Papers(models.Model):
             return f"{self.name} ({self.height} × {self.width} {self.unit}, {self.gsm} GSM)"
         return f"{self.height} × {self.width} {self.unit}, {self.gsm} GSM"
 
-class Lamination(models.Model):
+class Lamination(BackupMixin, models.Model):
     """Lamination specifications with height, width, and type"""
     LAMINATION_TYPES = (
         ('glossy', 'Glossy'),
@@ -92,11 +96,14 @@ class Lamination(models.Model):
         verbose_name_plural = "Laminations"
     
     def __str__(self):
+        lamination_type_dict = dict(self.LAMINATION_TYPES)
+        lamination_type_value = self.lamination_type
+        lamination_type_display = lamination_type_dict.get(lamination_type_value, lamination_type_value) if lamination_type_value else lamination_type_value
         if self.name:
-            return f"{self.name} ({self.height} × {self.width}, {self.get_lamination_type_display()})"
-        return f"{self.height} × {self.width}, {self.get_lamination_type_display()}"
+            return f"{self.name} ({self.height} × {self.width}, {lamination_type_display})"
+        return f"{self.height} × {self.width}, {lamination_type_display}"
 
-class Envelope(models.Model):
+class Envelope(BackupMixin, models.Model):
     """Envelope specifications with height and width"""
     height = models.DecimalField(max_digits=8, decimal_places=2, help_text="Height in inches or cm")
     width = models.DecimalField(max_digits=8, decimal_places=2, help_text="Width in inches or cm")
@@ -115,7 +122,7 @@ class Envelope(models.Model):
         return f"{self.height} × {self.width}"
 
 
-class Stock(models.Model):
+class Stock(BackupMixin, models.Model):
     """Stock management for materials"""
     MATERIAL_TYPES = (
         ('paper', 'Paper'),
@@ -160,7 +167,10 @@ class Stock(models.Model):
     
     def __str__(self):
         if self.material_type == 'paper' and self.height and self.width:
-            return f"{self.name} - {self.height}×{self.width} ({self.get_paper_type_display()})"
+            paper_type_dict = dict(self.PAPER_TYPES)
+            paper_type_value = self.paper_type
+            paper_type_display = paper_type_dict.get(paper_type_value, paper_type_value) if paper_type_value else paper_type_value
+            return f"{self.name} - {self.height}×{self.width} ({paper_type_display})"
         return f"{self.name} ({self.quantity} {self.unit})"
     
     @property
@@ -169,7 +179,7 @@ class Stock(models.Model):
         return self.quantity <= self.reorder_level
 
 
-class StockUsage(models.Model):
+class StockUsage(BackupMixin, models.Model):
     """Track stock usage for jobs"""
     job = models.ForeignKey('jobs.Job', on_delete=models.CASCADE, related_name='stock_usages')
     stock = models.ForeignKey(Stock, on_delete=models.CASCADE, related_name='usages')
@@ -181,10 +191,13 @@ class StockUsage(models.Model):
         verbose_name_plural = "Stock Usages"
     
     def __str__(self):
-        return f"{self.stock.name} - {self.quantity_used} {self.stock.unit} (Job: {self.job.job_no})"
+        # Access the related fields properly
+        stock_unit = getattr(self.stock, 'unit', 'units') if self.stock else 'units'
+        job_no = getattr(self.job, 'job_no', 'Unknown Job') if self.job else 'Unknown Job'
+        return f"{getattr(self.stock, 'name', 'Unknown Stock')} - {self.quantity_used} {stock_unit} (Job: {job_no})"
 
 
-class UsageTemplate(models.Model):
+class UsageTemplate(BackupMixin, models.Model):
     """Templates for calculating material usage based on job parameters"""
     MATERIAL_TYPES = (
         ('ink', 'Ink'),
@@ -213,7 +226,8 @@ class UsageTemplate(models.Model):
         verbose_name_plural = "Usage Templates"
     
     def __str__(self):
-        return f"{self.name} - {self.stock.name}"
+        stock_name = getattr(self.stock, 'name', 'Unknown Stock') if self.stock else 'Unknown Stock'
+        return f"{self.name} - {stock_name}"
     
     def calculate_usage(self, job_quantity, job_size=None, is_color=False):
         """Calculate usage based on job parameters"""
@@ -222,9 +236,9 @@ class UsageTemplate(models.Model):
         except (ValueError, TypeError):
             quantity = 0
         
-        usage = self.base_quantity + (self.per_sheet_quantity * quantity)
+        usage = float(self.base_quantity) + (float(self.per_sheet_quantity) * quantity)
         
         if is_color:
-            usage *= self.per_color_multiplier
+            usage *= float(self.per_color_multiplier)
         
         return usage

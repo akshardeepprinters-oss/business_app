@@ -518,7 +518,7 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
 
-    fetch(`/accounts/api/search-customer/?q=${encodeURIComponent(query)}`, {
+    fetch(`{% url "accounts:search_customer" %}?q=${encodeURIComponent(query)}`, {
       method: 'GET',
       credentials: 'same-origin',
       headers: {

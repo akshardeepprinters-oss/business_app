@@ -20,7 +20,7 @@ urlpatterns = [
     path("delete/<int:user_id>/", views.delete_user, name="delete_user"),
     path("bulk-delete/", views.bulk_delete_users, name="bulk_delete_users"),
     path("bulk-restore/", views.bulk_restore_users, name="bulk_restore_users"),
-    path("restore/<int:deleted_id>/", views.restore_user, name="restore_user"),
+    path("restore/<int:deleted_user_id>/", views.restore_user, name="restore_user"),
     path("payments/", views.payment_management, name="payment_management"),
 
     # Recycle bin
@@ -29,7 +29,6 @@ urlpatterns = [
     path("bulk-permanent-delete/", views.bulk_permanent_delete_users, name="bulk_permanent_delete_users"),
     
     # Admin tools
-    path("fix-duplicate-usernames/", views.fix_duplicate_usernames, name="fix_duplicate_usernames"),
     path("bulk-generate-passwords/", views.bulk_generate_passwords, name="bulk_generate_passwords"),
     
     # Import/export

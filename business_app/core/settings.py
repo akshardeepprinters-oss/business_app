@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     "jobs",
     "payments",
     "management",
+    "core",
     # "gemini_ai",  # Temporarily disabled
     "widget_tweaks",
     "django_celery_beat",
@@ -117,6 +118,10 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # --- AUTH ---
 AUTH_USER_MODEL = "accounts.User"
+AUTHENTICATION_BACKENDS = [
+    'accounts.backends.EmailBackend',  # Custom email backend
+    'django.contrib.auth.backends.ModelBackend',  # Default backend as fallback
+]
 LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = '/accounts/dashboard-home/'
 LOGOUT_REDIRECT_URL = "/accounts/login/"

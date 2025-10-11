@@ -8,6 +8,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.contrib.auth import get_user_model
 import uuid
+from core.backup_mixin import BackupMixin
 
 # Define choices first
 STAFF_TYPES = (
@@ -25,7 +26,7 @@ CUSTOMER_TYPES = (
 )
 
 # Use your custom User model instead of Django's built-in
-class User(AbstractUser):
+class User(BackupMixin, AbstractUser):
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
 
@@ -67,7 +68,7 @@ class User(AbstractUser):
     class Meta:
         swappable = 'AUTH_USER_MODEL'
 
-class Profile(models.Model):
+class Profile(BackupMixin, models.Model):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -81,7 +82,7 @@ class Profile(models.Model):
     def __str__(self):
         return f"{self.user.username} Profile"
 
-class CustomerProfile(models.Model):
+class CustomerProfile(BackupMixin, models.Model):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -107,30 +108,69 @@ class CustomerProfile(models.Model):
             if is_new:
                 super().save(*args, **kwargs)
                 
-                # Now generate customer_id based on the count of existing customers
-                customer_count = CustomerProfile.objects.count()
-                self.customer_id = f"CUST{customer_count:03d}"
+                # Now generate customer_id starting from 1
+                # But make sure it's unique by checking existing usernames
+                from django.contrib.auth import get_user_model
+                User = get_user_model()
                 
-                # Update username to match customer_id
-                self.user.username = self.customer_id
-                self.user.save()
+                counter = 1
+                customer_id = f"CUST{counter:03d}"
+                
+                # Check if this customer_id already exists as a username
+                while User.objects.filter(username=customer_id).exists():
+                    counter += 1
+                    customer_id = f"CUST{counter:03d}"
+                    if counter > 1000:  # Prevent infinite loop
+                        import time
+                        customer_id = f"CUST{int(time.time()) % 100000:05d}"
+                        break
+                
+                self.customer_id = customer_id
+                
+                # Update username to match customer_id only if it's not already set correctly
+                # But only do this if the username starts with "temp_"
+                if self.user.username.startswith("temp_"):
+                    self.user.username = self.customer_id
+                    self.user.save(update_fields=['username'])
+                elif self.user.username != self.customer_id:
+                    self.user.username = self.customer_id
+                    self.user.save(update_fields=['username'])
                 
                 # Save again with the new customer_id
                 return super().save(update_fields=['customer_id'])
             else:
-                # For existing profiles without customer_id, generate based on count
-                customer_count = CustomerProfile.objects.count()
-                self.customer_id = f"CUST{customer_count:03d}"
+                # For existing profiles without customer_id, generate starting from 1
+                from django.contrib.auth import get_user_model
+                User = get_user_model()
+                
+                counter = 1
+                customer_id = f"CUST{counter:03d}"
+                
+                # Check if this customer_id already exists as a username
+                while User.objects.filter(username=customer_id).exists():
+                    counter += 1
+                    customer_id = f"CUST{counter:03d}"
+                    if counter > 1000:  # Prevent infinite loop
+                        import time
+                        customer_id = f"CUST{int(time.time()) % 100000:05d}"
+                        break
+                
+                self.customer_id = customer_id
         
-        # Always sync username with customer_id
-        if self.customer_id and self.user.username != self.customer_id:
-            self.user.username = self.customer_id
-            self.user.save()
+        # Always sync username with customer_id only if needed
+        # But only do this if the username starts with "temp_" or doesn't match the customer_id
+        if self.customer_id and self.user.username:
+            if self.user.username.startswith("temp_"):
+                self.user.username = self.customer_id
+                self.user.save(update_fields=['username'])
+            elif self.user.username != self.customer_id:
+                self.user.username = self.customer_id
+                self.user.save(update_fields=['username'])
         
         # Regular save for updates
         return super().save(*args, **kwargs)
 
-class DeletedUser(models.Model):
+class DeletedUser(BackupMixin, models.Model):
     original_id = models.IntegerField(default=0)
     username = models.CharField(max_length=150, default='deleted_user')
     email = models.EmailField(default='deleted@example.com')
@@ -161,6 +201,15 @@ def create_user_profiles(sender, instance, created, **kwargs):
     This signal now creates the appropriate profile based on the user's group.
     """
     if created:
+        # Check if the user already has a profile to avoid duplicates
+        if hasattr(instance, 'account_profile') and instance.account_profile:
+            return
+        if hasattr(instance, 'customer_profile') and instance.customer_profile:
+            return
+            
+        # Determine the correct profile type based on user's group membership
+        # Skip profile creation if we're in the middle of form-based user creation
+        # (where we explicitly create the correct profile type)
         if instance.is_superuser or instance.groups.filter(name="Staff").exists() or instance.groups.filter(name="Admin").exists():
             Profile.objects.get_or_create(user=instance)
         else: # Default to CustomerProfile

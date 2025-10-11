@@ -87,10 +87,10 @@
     <form method="post" action="{% url 'accounts:login' %}">
       {% csrf_token %}
       
-      <!-- User ID -->
+      <!-- Email -->
       <div class="mb-5">
-        <label for="username" class="block text-sm font-medium text-gray-700 mb-2">User ID</label>
-        <input type="text" id="username" name="username" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#9966CC] focus:border-[#9966CC] transition" required>
+        <label for="email" class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+        <input type="email" id="email" name="email" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#9966CC] focus:border-[#9966CC] transition" required>
       </div>
       
       <!-- Password -->
@@ -129,7 +129,7 @@
     document.addEventListener('DOMContentLoaded', function() {
       const passwordToggle = document.getElementById('passwordToggle');
       const passwordInput = document.getElementById('password');
-      const usernameInput = document.getElementById('username');
+      const emailInput = document.getElementById('email');
       const roleBadge = document.getElementById('roleBadge');
       
       passwordToggle.addEventListener('click', function() {
@@ -143,25 +143,25 @@
         }
       });
       
-      // Change button style and role badge based on username prefix
-      usernameInput.addEventListener('input', function() {
-        const username = this.value.trim();
+      // Change button style and role badge based on email domain
+      emailInput.addEventListener('input', function() {
+        const email = this.value.trim();
         
         // Reset to default (admin)
         roleBadge.className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-[#9966CC] text-white';
         roleBadge.innerHTML = '<i class="fas fa-user-shield mr-2"></i>Admin';
         
-        // Check for role prefixes
-        if (username.startsWith('S')) {
+        // Check for role patterns in email
+        if (email.includes('@staff')) {
           // Staff
           roleBadge.className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-[#50C878] text-white';
           roleBadge.innerHTML = '<i class="fas fa-user-tie mr-2"></i>Staff';
-        } else if (username.startsWith('C')) {
+        } else if (email.includes('@customer')) {
           // Customer
           roleBadge.className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-[#0F52BA] text-white';
           roleBadge.innerHTML = '<i class="fas fa-user mr-2"></i>Customer';
         }
-        // If it starts with 'A' or any other character, keep admin styling
+        // If it's a regular email, keep admin styling
       });
     });
   </script>

@@ -52,11 +52,13 @@ def get_user_profile_data(user):
 def custom_login(request):
     """Handle custom login with automatic role detection"""
     if request.method == "POST":
-        username = request.POST.get("username")
+        email = request.POST.get("email")
         password = request.POST.get("password")
         remember_me = request.POST.get("remember")  # Get the value of the 'remember' checkbox
 
-        user = authenticate(request, username=username, password=password)
+        # Authenticate using email instead of username
+        from django.contrib.auth import authenticate
+        user = authenticate(request, username=email, password=password)
         if user is not None:
             # Automatically detect user role
             if user.is_superuser:
@@ -90,7 +92,7 @@ def custom_login(request):
             else:
                 return redirect("accounts:dashboard_home")
         else:
-            messages.error(request, "Invalid User ID or Password")
+            messages.error(request, "Invalid Email or Password")
 
         return redirect("accounts:login")
 
@@ -486,49 +488,56 @@ def add_user(request):
     if request.method == "POST":
         # Handle AJAX requests
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            form = UserCreateForm(request.POST)
-            
-            if form.is_valid():
-                role = form.cleaned_data.get('role')
-                # Prevent non-superusers from creating Admin users (server-side enforcement)
-                if role == "Admin" and not request.user.is_superuser:
-                    return JsonResponse({
-                        'success': False,
-                        'message': 'Only superusers can create Admin users.',
-                        'errors': {'role': ['Only superusers can create Admin users.']}
-                    })
-                else:
-                    try:
-                        user, raw_password, login_link = form.save()
-                        return JsonResponse({
-                            'success': True,
-                            'message': f"User {user.username} created successfully! Password: {raw_password}. Login at: {login_link}"
-                        })
-                    except Exception as e:
-                        error_message = str(e)
-                        # Check for UNIQUE constraint errors
-                        if "UNIQUE constraint failed" in error_message:
-                            if "accounts_user.username" in error_message:
-                                return JsonResponse({
-                                    'success': False,
-                                    'message': "Error: A user with this username already exists. Please try again.",
-                                    'errors': {'username': ['A user with this username already exists.']}
-                                })
-                            elif "accounts_user.email" in error_message:
-                                return JsonResponse({
-                                    'success': False,
-                                    'message': "Error: A user with this email already exists. Please try again.",
-                                    'errors': {'email': ['A user with this email already exists.']}
-                                })
+            try:
+                form = UserCreateForm(request.POST)
+                
+                if form.is_valid():
+                    role = form.cleaned_data.get('role')
+                    # Prevent non-superusers from creating Admin users (server-side enforcement)
+                    if role == "Admin" and not request.user.is_superuser:
                         return JsonResponse({
                             'success': False,
-                            'message': f"Error creating user: {error_message}"
+                            'message': 'Only superusers can create Admin users.',
+                            'errors': {'role': ['Only superusers can create Admin users.']}
                         })
-            else:
+                    else:
+                        try:
+                            user, raw_password, login_link = form.save()
+                            return JsonResponse({
+                                'success': True,
+                                'message': f"User {user.username} created successfully! Password: {raw_password}. Login at: {login_link}"
+                            })
+                        except Exception as e:
+                            error_message = str(e)
+                            # Check for UNIQUE constraint errors
+                            if "UNIQUE constraint failed" in error_message:
+                                if "accounts_user.username" in error_message:
+                                    return JsonResponse({
+                                        'success': False,
+                                        'message': "Error: A user with this username already exists. Please try again.",
+                                        'errors': {'username': ['A user with this username already exists.']}
+                                    })
+                                elif "accounts_user.email" in error_message:
+                                    return JsonResponse({
+                                        'success': False,
+                                        'message': "Error: A user with this email already exists. Please try again.",
+                                        'errors': {'email': ['A user with this email already exists.']}
+                                    })
+                            return JsonResponse({
+                                'success': False,
+                                'message': f"Error creating user: {error_message}"
+                            })
+                else:
+                    return JsonResponse({
+                        'success': False,
+                        'message': 'Form validation failed',
+                        'errors': form.errors
+                    })
+            except Exception as e:
+                # Catch any unexpected errors and return as JSON
                 return JsonResponse({
                     'success': False,
-                    'message': 'Form validation failed',
-                    'errors': form.errors
+                    'message': f'Unexpected error: {str(e)}'
                 })
         else:
             # Handle traditional form submission
@@ -710,86 +719,6 @@ def get_user_details(request, user_id):
         })
 
 # Delete/Restore Views
-@login_required
-@user_passes_test(is_admin)
-def fix_duplicate_usernames(request):
-    """Admin-only view to fix duplicate usernames"""
-    if not request.user.is_superuser:
-        messages.error(request, "Only superusers can access this function.")
-        return redirect("accounts:all_users")
-    
-    # Get all users and identify duplicates
-    users = User.objects.all()
-    username_counts = {}
-    for user in users:
-        if user.username in username_counts:
-            username_counts[user.username].append(user.id)
-        else:
-            username_counts[user.username] = [user.id]
-    
-    # Find usernames with more than one user
-    duplicates = {username: ids for username, ids in username_counts.items() if len(ids) > 1}
-    
-    if request.method == "POST" and request.POST.get("confirm") == "yes":
-        # Fix the duplicates
-        fixed_count = 0
-        for username, user_ids in duplicates.items():
-            # Skip the first user (keep original)
-            for i, user_id in enumerate(user_ids[1:], 1):
-                try:
-                    user = User.objects.get(id=user_id)
-                    # Create a new unique username
-                    import time
-                    timestamp = int(time.time()) % 10000
-                    new_username = f"{username}_{timestamp}_{i}"
-                    user.username = new_username
-                    user.save()
-                    fixed_count += 1
-                except User.DoesNotExist:
-                    continue
-        
-        messages.success(request, f"Fixed {fixed_count} duplicate usernames. Users can now log in.")
-        return redirect("accounts:all_users")
-    
-    context = {
-        "duplicates": duplicates,
-        "total_duplicates": sum(len(ids) - 1 for ids in duplicates.values()),
-    }
-    
-    # Check if it's an AJAX request for the modal
-    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        if request.method == "POST" and request.POST.get("confirm") == "yes":
-            # Fix the duplicates
-            fixed_count = 0
-            for username, user_ids in duplicates.items():
-                # Skip the first user (keep original)
-                for i, user_id in enumerate(user_ids[1:], 1):
-                    try:
-                        user = User.objects.get(id=user_id)
-                        # Create a new unique username
-                        import time
-                        timestamp = int(time.time()) % 10000
-                        new_username = f"{username}_{timestamp}_{i}"
-                        user.username = new_username
-                        user.save()
-                        fixed_count += 1
-                    except User.DoesNotExist:
-                        continue
-            
-            # Return JSON response with result
-            return JsonResponse({
-                'success': True,
-                'message': f"Fixed {fixed_count} duplicate usernames. Users can now log in."
-            })
-        
-        # Return the content as HTML for the modal
-        from django.template.loader import render_to_string
-        html_content = render_to_string("extra/fix_duplicates_content.html", context, request)
-        return JsonResponse({'html': html_content, 'has_duplicates': bool(duplicates)})
-    
-    return render(request, get_template_path("accounts/fix_duplicates.html", request.user), context)
-
-
 # Removed generate_customer_ids_from_jobs function
 
 # Removed generate_customer_ids_for_press_names function
@@ -990,6 +919,8 @@ def bulk_generate_passwords(request):
     
     return JsonResponse({'success': False, 'message': 'Invalid request method'})
 
+@login_required
+@user_passes_test(is_admin)
 @login_required
 @user_passes_test(is_admin)
 def bulk_restore_users(request):
@@ -1258,9 +1189,9 @@ def permanent_delete_user(request, deleted_user_id):
 
 @login_required
 @user_passes_test(is_admin)
-def restore_user(request, deleted_id):
+def restore_user(request, deleted_user_id):
     """Restore a user from recycle bin"""
-    deleted_user = get_object_or_404(DeletedUser, id=deleted_id)
+    deleted_user = get_object_or_404(DeletedUser, id=deleted_user_id)
 
     if request.method == 'POST':
         # Try to find the original user record first
@@ -1348,6 +1279,8 @@ def restore_user(request, deleted_id):
 
 @login_required
 @admin_required
+@login_required
+@user_passes_test(is_admin)
 def recycle_bin(request):
     """Dedicated recycle bin page for managing deleted users"""
     deleted_users = DeletedUser.objects.all().order_by('-deleted_at')

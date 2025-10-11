@@ -694,7 +694,7 @@ Job Entry
       // Show spinner
       document.getElementById('userIdSpinner').classList.remove('hidden');
 
-      fetch(`/accounts/api/search-customer/?q=${encodeURIComponent(query)}`)
+      fetch(`{% url "accounts:search_customer" %}?q=${encodeURIComponent(query)}`)
         .then(response => response.json())
         .then(data => {
           // Hide spinner
@@ -930,7 +930,7 @@ Job Entry
       // Get CSRF token
       const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
       
-      fetch('/accounts/add-user/', {
+      fetch('{% url "accounts:add_user" %}', {
         method: 'POST',
         body: formData,
         credentials: 'same-origin',

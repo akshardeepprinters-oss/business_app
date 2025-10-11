@@ -2,7 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect
 from django.http import JsonResponse, HttpResponse
 from django.db import models
-from django.db.models import Sum, Count, Q
+from django.db.models import Sum, Count, Q, F
 import datetime
 from datetime import timedelta, date
 import random
@@ -1724,7 +1724,7 @@ def stock_management(request):
 def stock_paper(request):
     """Paper stock management"""
     stocks = Stock.objects.filter(material_type='paper').order_by('-created_at')
-    low_stock_items = Stock.objects.filter(material_type='paper', quantity__lte=models.F('reorder_level')).order_by('name')
+    low_stock_items = Stock.objects.filter(material_type='paper', quantity__lte=F('reorder_level')).order_by('name')
     
     if request.method == 'POST':
         # Check if this is an edit operation
@@ -1813,7 +1813,7 @@ def stock_paper(request):
 def stock_ink(request):
     """Ink stock management"""
     stocks = Stock.objects.filter(material_type='ink').order_by('-created_at')
-    low_stock_items = Stock.objects.filter(material_type='ink', quantity__lte=models.F('reorder_level')).order_by('name')
+    low_stock_items = Stock.objects.filter(material_type='ink', quantity__lte=F('reorder_level')).order_by('name')
     
     if request.method == 'POST':
         # Check if this is an edit operation

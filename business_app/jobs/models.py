@@ -2,10 +2,11 @@ from django.db import models
 import uuid
 from django.utils import timezone
 from django.conf import settings
+from core.backup_mixin import BackupMixin
 # Remove the direct import of Payment to avoid circular import
 # from payments.models import Payment
 
-class Job(models.Model):
+class Job(BackupMixin, models.Model):
     APPROVAL_STATUS_CHOICES = [
         ("Pending", "Pending"),
         ("Approved", "Approved"),
@@ -57,7 +58,7 @@ class Job(models.Model):
     def __str__(self):
         return f"{self.date} - {self.party_name} - {self.job_details}"
 
-class DeletedJob(models.Model):
+class DeletedJob(BackupMixin, models.Model):
     date = models.DateField()
     party_name = models.CharField(max_length=255)
     job_size = models.CharField(max_length=100)

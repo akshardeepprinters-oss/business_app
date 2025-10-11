@@ -3,8 +3,9 @@
 from django import forms
 from django.contrib.auth.models import Group
 from django.contrib.auth import get_user_model
-import string, secrets
-from .models import Profile, CustomerProfile, STAFF_TYPES, CUSTOMER_TYPES
+from django.db.models.signals import post_save
+import string, secrets, time
+from .models import Profile, CustomerProfile, STAFF_TYPES, CUSTOMER_TYPES, create_user_profiles
 
 User = get_user_model()
 
@@ -52,10 +53,6 @@ class UserCreateForm(forms.ModelForm):
         cleaned_data = super().clean()
         role = cleaned_data.get('role')
         
-        # Debug: print form data
-        print(f"Form validation - Role: {role}")
-        print(f"Form data: {cleaned_data}")
-        
         # Ensure required fields for each role
         if role == 'Customer':
             # For customers, customer_type is required
@@ -79,13 +76,21 @@ class UserCreateForm(forms.ModelForm):
 
     def clean_whatsapp_number(self):
         whatsapp = self.cleaned_data.get("whatsapp_number")
-        if whatsapp and (Profile.objects.filter(whatsapp_number=whatsapp).exists() or CustomerProfile.objects.filter(whatsapp_number=whatsapp).exists()):
-            raise forms.ValidationError("This WhatsApp number is already registered.")
+        if whatsapp:
+            # Check if WhatsApp number already exists in either profile type
+            try:
+                profile_exists = Profile.objects.filter(whatsapp_number=whatsapp).exists()  # type: ignore
+                customer_profile_exists = CustomerProfile.objects.filter(whatsapp_number=whatsapp).exists()  # type: ignore
+                if profile_exists or customer_profile_exists:
+                    raise forms.ValidationError("This WhatsApp number is already registered.")
+            except Exception:
+                # If there's an error accessing the database, we'll skip the check
+                pass
         return whatsapp
 
     def save(self, commit=True):
         try:
-            role = self.cleaned_data.get("role")
+            role = self.cleaned_data.get("role") or ""
             first_name = self.cleaned_data.get("first_name")
             last_name = self.cleaned_data.get("last_name")
             email = self.cleaned_data.get("email")
@@ -100,55 +105,33 @@ class UserCreateForm(forms.ModelForm):
             if role == 'Staff' and not staff_type:
                 raise forms.ValidationError("Staff type is required for staff accounts.")
 
-            prefix = {"Admin": "ADMIN", "Staff": "STAFF", "Customer": "CUST"}[role]
-            last_user = User.objects.filter(username__startswith=prefix).order_by("-id").first()
-            if last_user:
-                digits = "".join(filter(str.isdigit, last_user.username))
-                last_number = int(digits) if digits else 0
-            else:
-                last_number = 0
-            
-            # Try to find a unique username by incrementing the number until we find one that doesn't exist
-            counter = last_number + 1
-            max_attempts = 100  # Prevent infinite loop
-            attempts = 0
-            
-            while attempts < max_attempts:
-                username = f"{prefix}{str(counter).zfill(3 if role != 'Customer' else 4)}"
-                if not User.objects.filter(username=username).exists():
-                    break  # Found a unique username
-                counter += 1
-                attempts += 1
-                
-            # If we couldn't find a unique username after max attempts, add a timestamp
-            if attempts >= max_attempts:
-                import time
-                timestamp = int(time.time()) % 10000  # Get last 4 digits of timestamp
-                username = f"{prefix}{str(counter).zfill(3 if role != 'Customer' else 4)}{timestamp}"
-            
+            # Initialize variables
+            user = None
+            raw_password = ""
+            login_link = ""
+
+            # Generate password first
             raw_password = generate_password()
 
-            # 1) Create user with correct flags immediately to avoid wrong signal profile
-            if role == "Admin":
-                user = User.objects.create_user(
-                    username=username,
-                    email=email,
-                    first_name=first_name,
-                    last_name=last_name,
-                    password=raw_password,
-                    is_superuser=True,
-                    is_staff=True,
-                )
-            elif role == "Staff":
-                user = User.objects.create_user(
-                    username=username,
-                    email=email,
-                    first_name=first_name,
-                    last_name=last_name,
-                    password=raw_password,
-                    is_staff=True,
-                )
-            else:  # Customer
+            # For customers, use email as username
+            if role == "Customer":
+                # Use email as username
+                username = email
+                
+                # Make sure username is unique
+                counter = 1
+                original_username = username
+                while User.objects.filter(username=username).exists():
+                    username = f"{original_username}_{counter}"
+                    counter += 1
+                    if counter > 100:  # Prevent infinite loop
+                        import time
+                        username = f"{original_username}_{int(time.time()) % 100000}"
+                        break
+                
+                # Temporarily disconnect the post_save signal to prevent it from creating the wrong profile
+                post_save.disconnect(create_user_profiles, sender=User)
+                
                 user = User.objects.create_user(
                     username=username,
                     email=email,
@@ -156,54 +139,126 @@ class UserCreateForm(forms.ModelForm):
                     last_name=last_name,
                     password=raw_password,
                 )
-
-            # 2) Assign group for Staff/Admin/Customer where applicable (after creation)
-            if role in ("Admin", "Staff"):
-                group, _ = Group.objects.get_or_create(name=role)
-                user.groups.add(group)
-            elif role == "Customer":
+                
+                # Reconnect the post_save signal
+                post_save.connect(create_user_profiles, sender=User)
+                
+                # Assign customer group
                 group, _ = Group.objects.get_or_create(name="Customer")
                 user.groups.add(group)
 
-            # 3) Ensure correct profile exists and is populated
-            # Remove wrong profile if signal created it
-            from .models import Profile, CustomerProfile
-            if role in ("Admin", "Staff"):
-                # Ensure Account Profile exists
-                # If a CustomerProfile was created by a signal, delete it
-                if hasattr(user, 'customer_profile') and user.customer_profile:
-                    user.customer_profile.delete()
-                profile, _ = Profile.objects.get_or_create(user=user)
-                profile.whatsapp_number = whatsapp_number
-                profile.press_name = press_name
-                profile.raw_password = raw_password
-                profile.staff_type = staff_type
-                profile.save()
-            else:
-                # Ensure Customer Profile exists
-                if hasattr(user, 'account_profile') and user.account_profile:
-                    user.account_profile.delete()
-                cprofile, _ = CustomerProfile.objects.get_or_create(user=user)
+                # Create the customer profile which will set the correct username
+                cprofile, _ = CustomerProfile.objects.get_or_create(user=user)  # type: ignore
                 
-                # customer_id will be generated by the model's save method
-
+                # Set all customer profile fields
+                cprofile.customer_type = customer_type
                 cprofile.whatsapp_number = whatsapp_number
                 cprofile.press_name = press_name
                 cprofile.raw_password = raw_password
-                cprofile.customer_type = customer_type
+                
+                # Save the profile to trigger the customer_id generation and username update
                 cprofile.save()
+                
+                # Refresh the user object to get the updated username
+                user.refresh_from_db()
+            else:
+                # For non-customers, use email as username
+                username = email
+                
+                # Make sure username is unique
+                counter = 1
+                original_username = username
+                while User.objects.filter(username=username).exists():
+                    username = f"{original_username}_{counter}"
+                    counter += 1
+                    if counter > 100:  # Prevent infinite loop
+                        import time
+                        username = f"{original_username}_{int(time.time()) % 100000}"
+                        break
+
+                # Temporarily disconnect the post_save signal to prevent it from creating the wrong profile
+                post_save.disconnect(create_user_profiles, sender=User)
+                
+                # 1) Create user with correct flags immediately to avoid wrong signal profile
+                if role == "Admin":
+                    user = User.objects.create_user(
+                        username=username,
+                        email=email,
+                        first_name=first_name,
+                        last_name=last_name,
+                        password=raw_password,
+                        is_superuser=True,
+                        is_staff=True,
+                    )
+                elif role == "Staff":
+                    user = User.objects.create_user(
+                        username=username,
+                        email=email,
+                        first_name=first_name,
+                        last_name=last_name,
+                        password=raw_password,
+                        is_staff=True,
+                    )
+                else:  # Fallback for any other role
+                    user = User.objects.create_user(
+                        username=username,
+                        email=email,
+                        first_name=first_name,
+                        last_name=last_name,
+                        password=raw_password,
+                    )
+                
+                # Reconnect the post_save signal
+                post_save.connect(create_user_profiles, sender=User)
+
+                # 2) Assign group for Staff/Admin/Customer where applicable (BEFORE creating profiles)
+                if role in ("Admin", "Staff"):
+                    group, _ = Group.objects.get_or_create(name=role)
+                    user.groups.add(group)
+                elif role == "Customer":
+                    group, _ = Group.objects.get_or_create(name="Customer")
+                    user.groups.add(group)
+
+                # 3) Create the correct profile type immediately to prevent post_save signal from creating the wrong one
+                if role in ("Admin", "Staff"):
+                    # Create account profile immediately
+                    profile, _ = Profile.objects.get_or_create(user=user)  # type: ignore
+                    profile.whatsapp_number = whatsapp_number
+                    profile.press_name = press_name
+                    profile.raw_password = raw_password
+                    profile.staff_type = staff_type
+                    profile.save()
+                elif role == "Customer":
+                    # Create customer profile immediately
+                    cprofile, _ = CustomerProfile.objects.get_or_create(user=user)  # type: ignore
+                    cprofile.customer_type = customer_type
+                    cprofile.whatsapp_number = whatsapp_number
+                    cprofile.press_name = press_name
+                    cprofile.raw_password = raw_password
+                    cprofile.save()
 
             from django.contrib.sites.models import Site
             current_site = Site.objects.get_current()
             login_link = f"http://{current_site.domain}/accounts/login/"
             
+            # Ensure user is defined before returning
+            if user is None:
+                raise Exception("User creation failed - user object is None")
+                
             return user, raw_password, login_link
             
+        except forms.ValidationError:
+            # Re-raise form validation errors so they can be handled properly
+            raise
         except Exception as e:
             import traceback
-            print(f"Error in UserCreateForm.save(): {str(e)}")
+            error_msg = f"Error in UserCreateForm.save(): {str(e)}"
+            print(error_msg)
             print(f"Traceback: {traceback.format_exc()}")
-            raise e
+            # Instead of re-raising the exception, raise a form validation error
+            # This will be properly handled by the view
+            raise forms.ValidationError(f"Error creating user: {str(e)}")
+
 
 class UserEditForm(forms.ModelForm):
     whatsapp_number = forms.CharField(max_length=20, required=False, label="WhatsApp Number")

@@ -5,12 +5,7 @@ from django.conf.urls.static import static
 from django.conf.urls.i18n import i18n_patterns
 from django.shortcuts import redirect
 from django.views.i18n import set_language
-
-
-# Customize Django admin site
-admin.site.site_header = "Business App - Django Admin Dashboard"
-admin.site.site_title = "Django Admin"
-admin.site.index_title = "Django Database Administration"
+from core import views
 
 urlpatterns = [
     # Django Admin
@@ -30,6 +25,9 @@ urlpatterns += i18n_patterns(
 
     # Management (consolidated suppliers, reports, additions)
     path("management/", include(("management.urls", "management"), namespace="management")),
+
+    # Core functionality (backup management)
+    path("core/", include(("core.urls_core", "core"), namespace="core")),
 
     # Gemini AI (admin only)
     # path("gemini/", include(("gemini_ai.urls", "gemini_ai"), namespace="gemini_ai")),  # Temporarily disabled
