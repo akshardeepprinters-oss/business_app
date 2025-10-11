@@ -613,9 +613,10 @@ def send_whatsapp_welcome(request, user_id):
     login_link = f"http://{current_site.domain}/accounts/login/"
 
     message = f"Hello {user.first_name or user.username}, Welcome to Akshardeep Offset Printers ERP\n\n"
-    message += f"Here is Your Login ID: {user.username}\n"
+    message += f"Here is Your\n"
+    message += f"Email: {user.email}\n"
     message += f"Password: {raw_password or 'Please contact admin for password'}\n"
-    message += f"Click on this link to Login: {login_link}"
+    message += f"Click on this link to Login: http://akshardeepprinters.pythonanywhere.com"
 
     whatsapp_number = str(whatsapp_number).strip()
     whatsapp_number = ''.join(c for c in whatsapp_number if c.isdigit() or c == '+')
