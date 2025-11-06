@@ -401,7 +401,7 @@
         </a>
       </li>
       <li>
-        <a href="{% url 'jobs:job_entry_staff' %}" 
+        <a href="#" 
            class="{% if request.resolver_match.url_name == 'job_entry_staff' %}active{% endif %}">
           <i class="fas fa-plus-circle"></i>
           <span>Create Job</span>
@@ -421,6 +421,7 @@
           <span>Record Payment</span>
         </a>
       </li>
+      {% if user.is_superuser %}
       <li>
         <a href="{% url 'accounts:all_users' %}" 
            class="{% if request.resolver_match.url_name == 'all_users' %}active{% endif %}">
@@ -434,6 +435,7 @@
           <span>Add User</span>
         </a>
       </li>
+      {% endif %}
       <li>
         <a href="{% url 'accounts:logout' %}">
           <i class="fas fa-sign-out-alt"></i>

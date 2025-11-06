@@ -2106,53 +2106,81 @@ def reports(request, report_type='daily'):
     """Display reports page"""
     from jobs.models import Job
     from payments.models import Payment
-    from accounts.models import CustomerProfile
+    from accounts.models import CustomerProfile, User
     from .models import JobSize, Papers, Lamination, Envelope, Stock, Supplier
     
     # Get today's date
     today = datetime.date.today()
     
-    # Set date range based on report type
-    if report_type == 'daily':
-        start_date = end_date = today
-    elif report_type == 'weekly':
-        start_date = today - timedelta(days=today.weekday())
-        end_date = start_date + timedelta(days=6)
-    elif report_type == 'monthly':
-        start_date = today.replace(day=1)
-        if today.month == 12:
-            end_date = today.replace(day=31)
-        else:
-            end_date = today.replace(month=today.month+1, day=1) - timedelta(days=1)
-    elif report_type == 'quarterly':
-        quarter = (today.month - 1) // 3 + 1
-        start_date = today.replace(month=(quarter-1)*3 + 1, day=1)
-        if quarter == 4:
-            end_date = today.replace(month=12, day=31)
-        else:
-            end_date = today.replace(month=quarter*3 + 1, day=1) - timedelta(days=1)
-    elif report_type == 'semi-annual':
-        if today.month <= 6:
-            start_date = today.replace(month=1, day=1)
-            end_date = today.replace(month=6, day=30)
-        else:
-            start_date = today.replace(month=7, day=1)
-            end_date = today.replace(month=12, day=31)
-    elif report_type == 'annual':
-        start_date = today.replace(month=1, day=1)
-        end_date = today.replace(month=12, day=31)
+    # Check for custom date range in GET parameters
+    start_date_str = request.GET.get('start_date')
+    end_date_str = request.GET.get('end_date')
+    
+    # Parse custom dates if provided
+    if start_date_str and end_date_str:
+        try:
+            start_date = datetime.datetime.strptime(start_date_str, '%Y-%m-%d').date()
+            end_date = datetime.datetime.strptime(end_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            # If parsing fails, fall back to default report type dates
+            start_date = None
+            end_date = None
     else:
-        start_date = end_date = today
+        start_date = None
+        end_date = None
+    
+    # Set date range based on report type if no custom dates provided
+    if not start_date or not end_date:
+        if report_type == 'daily':
+            start_date = end_date = today
+        elif report_type == 'weekly':
+            start_date = today - timedelta(days=today.weekday())
+            end_date = start_date + timedelta(days=6)
+        elif report_type == 'monthly':
+            start_date = today.replace(day=1)
+            if today.month == 12:
+                end_date = today.replace(day=31)
+            else:
+                end_date = today.replace(month=today.month+1, day=1) - timedelta(days=1)
+        elif report_type == 'quarterly':
+            quarter = (today.month - 1) // 3 + 1
+            start_date = today.replace(month=(quarter-1)*3 + 1, day=1)
+            if quarter == 4:
+                end_date = today.replace(month=12, day=31)
+            else:
+                end_date = today.replace(month=quarter*3 + 1, day=1) - timedelta(days=1)
+        elif report_type == 'semi-annual':
+            if today.month <= 6:
+                start_date = today.replace(month=1, day=1)
+                end_date = today.replace(month=6, day=30)
+            else:
+                start_date = today.replace(month=7, day=1)
+                end_date = today.replace(month=12, day=31)
+        elif report_type == 'annual':
+            start_date = today.replace(month=1, day=1)
+            end_date = today.replace(month=12, day=31)
+        else:
+            start_date = end_date = today
+    
+    # Get customer filter
+    selected_customer_id = request.GET.get('customer_id')
     
     # Get data for the report
-    jobs = Job.objects.filter(date__gte=start_date, date__lte=end_date)
+    jobs_query = Job.objects.filter(date__gte=start_date, date__lte=end_date)
+    
+    # Apply customer filter if selected
+    if selected_customer_id:
+        jobs_query = jobs_query.filter(party_name__icontains=selected_customer_id)
+    
+    jobs = jobs_query
     total_jobs = jobs.count()
     
     # Calculate revenue
     total_revenue = jobs.aggregate(total=Sum('total'))['total'] or 0
     
     # Get pending jobs
-    pending_jobs = jobs.filter(bal_amt__gt=0).count()
+    pending_jobs_query = jobs.filter(bal_amt__gt=0)
+    pending_jobs = pending_jobs_query.count()
     
     # Get new customers (registered during the period)
     new_customers = CustomerProfile.objects.filter(
@@ -2162,6 +2190,9 @@ def reports(request, report_type='daily'):
     
     # Get all suppliers
     suppliers = Supplier.objects.all().order_by('name')
+    
+    # Get all customers for filter dropdown
+    customers = User.objects.filter(groups__name='Customer', is_deleted=False).order_by('first_name', 'last_name')
     
     # Get material data for modals
     job_sizes = JobSize.objects.filter(created_at__date__gte=start_date, created_at__date__lte=end_date)
@@ -2184,6 +2215,8 @@ def reports(request, report_type='daily'):
         'laminations': laminations,
         'envelopes': envelopes,
         'suppliers': suppliers,  # Add suppliers to context
+        'customers': customers,
+        'selected_customer_id': selected_customer_id,
     }
     
     return render(request, get_template_path("management/reports.html", request.user), context)

@@ -15,12 +15,18 @@
           <p class="text-gray-600 mt-1">Total: {{ total_jobs }} job{{ total_jobs|pluralize }}</p>
         </div>
         <div class="flex flex-wrap gap-3">
-          <a href="{% url 'jobs:job_entry_staff' %}"
+          <a href="#"
             class="bg-[#50C878] hover:bg-[#3da864] text-white rounded-lg px-4 py-2 transition-colors h-11 flex items-center">
             <i class="fas fa-plus mr-2"></i>Add Job
           </a>
         </div>
       </div>
+
+      <!-- Bulk delete form -->
+      <form id="bulkDeleteForm" action="{% url 'jobs:bulk_delete_jobs' %}" method="POST">
+        {% csrf_token %}
+        <div id="selectedJobIds"></div>
+      </form>
 
       <!-- Filter Section -->
       <form method="get" class="bg-gray-50 p-6 rounded-lg">
@@ -185,7 +191,9 @@
             <tr class="hover:bg-gray-50 job-row" data-job-id="{{ job.id }}">
               <td class="px-4 py-2 w-12">
                 <input type="checkbox" name="job_ids" value="{{ job.id }}"
-                  class="job-checkbox rounded border-gray-300 text-[#50C878] focus:ring-[#50C878] h-5 w-5">
+                  class="job-checkbox rounded border-gray-300 text-[#50C878] focus:ring-[#50C878] h-5 w-5"
+                  data-job-id="{{ job.id }}" data-job-no="{{ job.job_no|default:'Unnamed Job' }}"
+                  data-party-name="{{ job.party_name }}">
               </td>
               <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">
                 {% if job.job_no %}
@@ -243,48 +251,21 @@
       </div>
       {% else %}
       <div class="text-center py-12">
-        <i class="fas fa-file-alt text-gray-300 text-5xl mb-4"></i>
-        <h3 class="text-xl font-medium text-gray-700 mb-2">No job entries found</h3>
-        <p class="text-gray-500 mb-4">
+        <i class="fas fa-file-invoice text-5xl text-gray-300 mb-4"></i>
+        <h3 class="text-xl font-medium text-gray-900 mb-2">No Jobs Found</h3>
+        <p class="text-gray-600 mb-6">
           {% if search or date_from or date_to or payment_type or selected_job_size %}
-          No jobs match your current filters. Try adjusting your search criteria.
+          No jobs match your current filters.
           {% else %}
           There are no job entries in the system yet.
           {% endif %}
         </p>
-        <a href="{% url 'jobs:job_entry_staff' %}"
+        <a href="#"
           class="bg-[#50C878] hover:bg-[#3da864] text-white rounded-lg px-4 py-2 transition-colors">
           <i class="fas fa-plus mr-2"></i>Create First Job
         </a>
       </div>
       {% endif %}
-    </div>
-  </div>
-</div>
-
-<!-- Bulk Delete Confirmation Modal -->
-<div id="bulkDeleteConfirmationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
-  <div class="flex items-center justify-center min-h-screen px-4">
-    <div class="bg-white rounded-lg max-w-md w-full">
-      <div class="p-6">
-        <div class="flex justify-between items-center mb-4">
-          <h3 class="text-lg font-medium text-gray-900">Confirm Bulk Deletion</h3>
-          <button onclick="closeBulkDeleteModal()" class="text-gray-400 hover:text-gray-600">
-            <i class="fas fa-times text-xl"></i>
-          </button>
-        </div>
-        <div id="bulkDeleteModalContent">
-          <!-- Confirmation content will be loaded here -->
-        </div>
-        <div class="mt-6 flex justify-end space-x-3">
-          <button onclick="closeBulkDeleteModal()" class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
-            Cancel
-          </button>
-          <button id="confirmBulkDeleteBtn" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">
-            Delete Selected
-          </button>
-        </div>
-      </div>
     </div>
   </div>
 </div>
@@ -297,20 +278,37 @@
 
   // Get CSRF token
   function getCsrfToken() {
+    // Try to get CSRF token from meta tag first
+    const metaTag = document.querySelector('meta[name=csrf-token]');
+    if (metaTag) {
+      return metaTag.getAttribute('content');
+    }
+    
+    // Try to get from form input
     const csrfInput = document.querySelector('[name=csrfmiddlewaretoken]');
     if (csrfInput) {
       return csrfInput.value;
     }
-
-    const cookies = document.cookie.split(';');
-    for (let cookie of cookies) {
-      const [name, value] = cookie.trim().split('=');
-      if (name === 'csrftoken') {
-        return value;
+    
+    // Try to get from cookie
+    return getCookie('csrftoken');
+  }
+  
+  // Helper function to get cookie value
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        // Does this cookie string begin with the name we want?
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
       }
     }
-
-    return '';
+    return cookieValue;
   }
 
   // Initialize sorting functionality
@@ -439,8 +437,29 @@
       },
       credentials: 'include',
     })
-      .then(response => response.json())
-      .then(data => {
+    .then(response => {
+        // Always try to parse as JSON first
+        return response.text().then(text => {
+            console.log('Bulk delete response text:', text.substring(0, 500));
+            // Check if response is JSON
+            try {
+                const jsonData = JSON.parse(text);
+                if (!response.ok && !jsonData.success) {
+                    throw new Error(jsonData.message || `Server responded with status: ${response.status}`);
+                }
+                return jsonData;
+            } catch (e) {
+                // If not JSON, it's probably HTML error page
+                if (text.startsWith('<')) {
+                    console.error('Server returned HTML instead of JSON');
+                    throw new Error(`Server error (${response.status}): An unexpected error occurred. Please check server logs.`);
+                } else {
+                    throw new Error(`Server responded with status: ${response.status} - ${text}`);
+                }
+            }
+        });
+    })
+    .then(data => {
         if (data.success) {
           showMessage(data.message, 'success');
           // Reload page after a short delay
@@ -451,7 +470,7 @@
       })
       .catch(error => {
         console.error('Error:', error);
-        showMessage('Error deleting jobs', 'error');
+        showMessage(`Error deleting jobs: ${error.message || 'Unknown error'}`, 'error');
       });
   }
 
@@ -593,6 +612,55 @@
     }
   });
 
+  // Submit bulk delete function
+  function submitBulkDelete() {
+    var checkboxes = document.querySelectorAll('input[name="job_ids"]:checked');
+    if (checkboxes.length === 0) {
+      showMessage('Please select at least one job to delete', 'warning');
+      return false;
+    }
+    
+    // Use the existing bulk delete functionality
+    bulkDeleteJobs();
+  }
+
+  // Submit bulk mark completed function
+  function submitBulkMarkCompleted() {
+    var checkboxes = document.querySelectorAll('input[name="job_ids"]:checked');
+    if (checkboxes.length === 0) {
+      showMessage('Please select at least one job to mark as completed', 'warning');
+      return false;
+    }
+    
+    if (confirm('Are you sure you want to mark ' + checkboxes.length + ' selected job(s) as completed?')) {
+      // Create a form dynamically to submit the request
+      var form = document.createElement('form');
+      form.method = 'POST';
+      form.action = '/jobs/bulk-mark-completed/';
+      
+      // Add CSRF token
+      var csrfToken = getCsrfToken();
+      var csrfInput = document.createElement('input');
+      csrfInput.type = 'hidden';
+      csrfInput.name = 'csrfmiddlewaretoken';
+      csrfInput.value = csrfToken;
+      form.appendChild(csrfInput);
+      
+      // Add selected job IDs
+      checkboxes.forEach(function(checkbox) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'job_ids';
+        input.value = checkbox.value;
+        form.appendChild(input);
+      });
+      
+      // Submit the form
+      document.body.appendChild(form);
+      form.submit();
+    }
+  }
+
   // WhatsApp functionality
   function sendWhatsApp(jobId) {
     // Fetch job details and send via WhatsApp
@@ -623,5 +691,38 @@
         alert('Error sending WhatsApp message');
       });
   }
+
+  // Bulk Delete Confirmation Modal
+  let currentBulkDeleteTargets = [];
+
 </script>
+
+<!-- Bulk Delete Confirmation Modal -->
+<div id="bulkDeleteConfirmationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+  <div class="flex items-center justify-center min-h-screen px-4">
+    <div class="bg-white rounded-lg max-w-md w-full">
+      <div class="p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-medium text-gray-900">Confirm Bulk Deletion</h3>
+          <button onclick="closeBulkDeleteModal()" class="text-gray-400 hover:text-gray-600">
+            <i class="fas fa-times text-xl"></i>
+          </button>
+        </div>
+        <div id="bulkDeleteModalContent">
+          <!-- Confirmation content will be loaded here -->
+        </div>
+        <div class="mt-6 flex justify-end space-x-3">
+          <button type="button" onclick="closeBulkDeleteModal()"
+            class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors">
+            <i class="fas fa-times mr-1"></i>Cancel
+          </button>
+          <button type="button" id="confirmBulkDeleteBtn" onclick="performBulkDelete()"
+            class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors flex items-center">
+            <i class="fas fa-trash mr-1"></i>Delete Selected
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}

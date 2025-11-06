@@ -23,9 +23,27 @@
         <i class="fas fa-clock mr-2"></i>
         <span class="text-sm">Live updates</span>
       </div>
+      <div class="mt-1 text-xs text-violet-300">
+        Last updated: <span id="last-updated">{{ last_updated|date:"g:i A" }}</span>
+      </div>
     </div>
   </div>
 </div>
+
+<!-- Alert for pending approvals -->
+{% if pending_approvals > 0 %}
+<div class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 mb-6 rounded-lg shadow-md" role="alert">
+  <div class="flex items-center">
+    <i class="fas fa-exclamation-circle text-yellow-500 mr-3 text-xl"></i>
+    <div>
+      <p class="font-bold">Pending Approvals Required</p>
+      <p>You have {{ pending_approvals }} payment{{ pending_approvals|pluralize }} pending approval. 
+         <a href="{% url 'payments:pending_payments_list' %}" class="underline font-medium">View pending payments</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endif %}
 
 <!-- Quick Actions Section -->
 <div class="mb-8">
@@ -80,62 +98,62 @@
 
 <!-- Quick Stats Cards -->
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-6">
-  <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-[#9966CC] hover:shadow-lg transition-shadow">
+  <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-[#9966CC] hover:shadow-lg transition-shadow" title="Total jobs created today">
     <div class="flex items-center">
       <div class="p-3 bg-[#f3e8ff] rounded-lg">
         <i class="fas fa-file-alt text-[#9966CC] text-xl"></i>
       </div>
       <div class="ml-4">
         <p class="text-sm font-medium text-gray-600">Today's Jobs</p>
-        <p class="text-2xl font-bold text-gray-900 mt-1">{{ today_jobs|default:"0" }}</p>
+        <p class="text-2xl font-bold text-gray-900 mt-1" id="today-jobs-count">{{ today_jobs|default:"0" }}</p>
       </div>
     </div>
   </div>
 
-  <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-green-500 hover:shadow-lg transition-shadow">
+  <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-green-500 hover:shadow-lg transition-shadow" title="Jobs with zero balance">
     <div class="flex items-center">
       <div class="p-3 bg-green-100 rounded-lg">
         <i class="fas fa-check-circle text-green-600 text-xl"></i>
       </div>
       <div class="ml-4">
         <p class="text-sm font-medium text-gray-600">Completed Jobs</p>
-        <p class="text-2xl font-bold text-gray-900 mt-1">{{ completed_jobs|default:"0" }}</p>
+        <p class="text-2xl font-bold text-gray-900 mt-1" id="completed-jobs-count">{{ completed_jobs|default:"0" }}</p>
       </div>
     </div>
   </div>
 
-  <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-yellow-500 hover:shadow-lg transition-shadow">
+  <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-yellow-500 hover:shadow-lg transition-shadow" title="Pending payment approvals">
     <div class="flex items-center">
       <div class="p-3 bg-yellow-100 rounded-lg">
         <i class="fas fa-clock text-yellow-600 text-xl"></i>
       </div>
       <div class="ml-4">
         <p class="text-sm font-medium text-gray-600">Pending Approvals</p>
-        <p class="text-2xl font-bold text-gray-900 mt-1">{{ pending_approvals|default:"0" }}</p>
+        <p class="text-2xl font-bold text-gray-900 mt-1" id="pending-approvals-count">{{ pending_approvals|default:"0" }}</p>
       </div>
     </div>
   </div>
 
-  <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-blue-500 hover:shadow-lg transition-shadow">
+  <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-blue-500 hover:shadow-lg transition-shadow" title="Total revenue from jobs created today">
     <div class="flex items-center">
       <div class="p-3 bg-blue-100 rounded-lg">
         <i class="fas fa-rupee-sign text-blue-600 text-xl"></i>
       </div>
       <div class="ml-4">
         <p class="text-sm font-medium text-gray-600">Today's Revenue</p>
-        <p class="text-2xl font-bold text-gray-900 mt-1">₹{{ today_revenue|floatformat:0|default:"0" }}</p>
+        <p class="text-2xl font-bold text-gray-900 mt-1" id="today-revenue-count">₹{{ today_revenue|floatformat:0|default:"0" }}</p>
       </div>
     </div>
   </div>
 
-  <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-purple-500 hover:shadow-lg transition-shadow">
+  <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-purple-500 hover:shadow-lg transition-shadow" title="Total revenue for the current month">
     <div class="flex items-center">
       <div class="p-3 bg-purple-100 rounded-lg">
         <i class="fas fa-chart-line text-purple-600 text-xl"></i>
       </div>
       <div class="ml-4">
         <p class="text-sm font-medium text-gray-600">Monthly Revenue</p>
-        <p class="text-2xl font-bold text-gray-900 mt-1">₹{{ monthly_revenue|floatformat:0|default:"0" }}</p>
+        <p class="text-2xl font-bold text-gray-900 mt-1" id="monthly-revenue-count">₹{{ monthly_revenue|floatformat:0|default:"0" }}</p>
       </div>
     </div>
   </div>
@@ -230,7 +248,7 @@
       <h3 class="font-medium text-gray-800">Suppliers</h3>
     </a>
 
-    <a href="{% url 'management:stock_management' %}"
+    <a href="{% url 'management:stock_paper' %}"
       class="bg-white rounded-lg shadow-sm p-5 text-center hover:shadow-md transition-all duration-300 border border-gray-200 hover:border-[#9966CC] hover:bg-[#f3e8ff] hover:bg-opacity-50">
       <div class="p-3 bg-[#f3e8ff] rounded-lg inline-block mb-3">
         <i class="fas fa-warehouse text-[#9966CC] text-xl"></i>
@@ -376,6 +394,7 @@
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+  // Update time every minute
   function updateTime() {
     const now = new Date();
     const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -385,88 +404,147 @@
     }
   }
 
-  updateTime();
-  setInterval(updateTime, 60000);
+  // Auto-refresh dashboard data every 30 seconds
+  function refreshDashboardData() {
+    fetch('/api/dashboard-data/')
+      .then(response => response.json())
+      .then(data => {
+        // Update counters
+        document.getElementById('today-jobs-count').textContent = data.today_jobs;
+        document.getElementById('completed-jobs-count').textContent = data.completed_jobs;
+        document.getElementById('pending-approvals-count').textContent = data.pending_approvals;
+        document.getElementById('today-revenue-count').textContent = '₹' + data.today_revenue.toLocaleString();
+        document.getElementById('monthly-revenue-count').textContent = '₹' + data.monthly_revenue.toLocaleString();
+        
+        // Update last updated time
+        document.getElementById('last-updated').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        
+        // Update charts
+        updateCharts(data);
+      })
+      .catch(error => {
+        console.error('Error refreshing dashboard data:', error);
+      });
+  }
 
-  // Initialize charts with sample data
-  document.addEventListener('DOMContentLoaded', function() {
-    // Revenue Trend Chart
-    const revenueCtx = document.getElementById('revenueTrendChart').getContext('2d');
-    const revenueChart = new Chart(revenueCtx, {
-      type: 'line',
-      data: {
-        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-        datasets: [{
-          label: 'Revenue (₹)',
-          data: [12000, 19000, 15000, 18000, 22000, 25000],
-          borderColor: '#9966CC',
-          backgroundColor: 'rgba(153, 102, 204, 0.1)',
-          tension: 0.4,
-          fill: true
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-          y: {
-            beginAtZero: true,
-            ticks: {
-              callback: function(value) {
-                return '₹' + value.toLocaleString();
+  // Initialize charts with dynamic data
+  function initializeCharts() {
+    fetch('/api/dashboard-charts/')
+      .then(response => response.json())
+      .then(data => {
+        // Revenue Trend Chart
+        const revenueCtx = document.getElementById('revenueTrendChart').getContext('2d');
+        window.revenueChart = new Chart(revenueCtx, {
+          type: 'line',
+          data: {
+            labels: data.revenue_trend.labels,
+            datasets: [{
+              label: 'Revenue (₹)',
+              data: data.revenue_trend.values,
+              borderColor: '#9966CC',
+              backgroundColor: 'rgba(153, 102, 204, 0.1)',
+              tension: 0.4,
+              fill: true
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: {
+                  callback: function(value) {
+                    return '₹' + value.toLocaleString();
+                  }
+                }
               }
             }
           }
-        }
-      }
-    });
+        });
 
-    // Job Status Distribution Chart
-    const statusCtx = document.getElementById('jobStatusChart').getContext('2d');
-    const statusChart = new Chart(statusCtx, {
-      type: 'pie',
-      data: {
-        labels: ['Completed', 'Pending', 'Partially Paid'],
-        datasets: [{
-          data: [12, 5, 3],
-          backgroundColor: [
-            '#10B981',
-            '#F59E0B',
-            '#3B82F6'
-          ]
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false
-      }
-    });
-
-    // Pending vs Completed Jobs Chart
-    const pendingCtx = document.getElementById('pendingCompletedChart').getContext('2d');
-    const pendingChart = new Chart(pendingCtx, {
-      type: 'bar',
-      data: {
-        labels: ['Pending', 'Completed'],
-        datasets: [{
-          label: 'Number of Jobs',
-          data: [5, 12],
-          backgroundColor: [
-            '#F59E0B',
-            '#10B981'
-          ]
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-          y: {
-            beginAtZero: true
+        // Job Status Distribution Chart
+        const statusCtx = document.getElementById('jobStatusChart').getContext('2d');
+        window.statusChart = new Chart(statusCtx, {
+          type: 'pie',
+          data: {
+            labels: data.job_status.labels,
+            datasets: [{
+              data: data.job_status.values,
+              backgroundColor: [
+                '#10B981',
+                '#F59E0B',
+                '#3B82F6'
+              ]
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false
           }
-        }
-      }
-    });
+        });
+
+        // Pending vs Completed Jobs Chart
+        const pendingCtx = document.getElementById('pendingCompletedChart').getContext('2d');
+        window.pendingChart = new Chart(pendingCtx, {
+          type: 'bar',
+          data: {
+            labels: data.pending_completed.labels,
+            datasets: [{
+              label: 'Number of Jobs',
+              data: data.pending_completed.values,
+              backgroundColor: [
+                '#F59E0B',
+                '#10B981'
+              ]
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: {
+                beginAtZero: true
+              }
+            }
+          }
+        });
+      })
+      .catch(error => {
+        console.error('Error loading chart data:', error);
+      });
+  }
+
+  // Update charts with new data
+  function updateCharts(data) {
+    if (window.revenueChart) {
+      window.revenueChart.data.labels = data.revenue_trend.labels;
+      window.revenueChart.data.datasets[0].data = data.revenue_trend.values;
+      window.revenueChart.update();
+    }
+    
+    if (window.statusChart) {
+      window.statusChart.data.labels = data.job_status.labels;
+      window.statusChart.data.datasets[0].data = data.job_status.values;
+      window.statusChart.update();
+    }
+    
+    if (window.pendingChart) {
+      window.pendingChart.data.labels = data.pending_completed.labels;
+      window.pendingChart.data.datasets[0].data = data.pending_completed.values;
+      window.pendingChart.update();
+    }
+  }
+
+  // Initialize dashboard
+  document.addEventListener('DOMContentLoaded', function() {
+    updateTime();
+    setInterval(updateTime, 60000); // Update time every minute
+    
+    initializeCharts();
+    
+    // Refresh dashboard data every 30 seconds
+    setInterval(refreshDashboardData, 30000);
   });
 </script>
 {% endblock %}

@@ -53,6 +53,7 @@ class User(BackupMixin, AbstractUser):
         self.is_deleted = True
         self.deleted_at = timezone.now()
         self.save()
+        return 1, {}
 
     def hard_delete(self):
         """Actual database deletion - permanently removes user from database"""
@@ -63,7 +64,7 @@ class User(BackupMixin, AbstractUser):
             self.account_profile.delete()
         
         # Perform actual database deletion
-        super().delete()
+        return super().delete()
 
     class Meta:
         swappable = 'AUTH_USER_MODEL'
@@ -113,10 +114,27 @@ class CustomerProfile(BackupMixin, models.Model):
                 from django.contrib.auth import get_user_model
                 User = get_user_model()
                 
-                counter = 1
+                # Get the highest existing customer number
+                from django.apps import apps
+                CustomerProfileModel = apps.get_model('accounts', 'CustomerProfile')
+                existing_customers = CustomerProfileModel.objects.exclude(customer_id__isnull=True).exclude(customer_id='')
+                if existing_customers.exists():
+                    # Extract numbers from existing customer IDs and find the maximum
+                    max_number = 0
+                    for customer in existing_customers:
+                        if customer.customer_id and customer.customer_id.startswith('CUST'):
+                            try:
+                                number = int(customer.customer_id[4:])  # Extract number after 'CUST'
+                                max_number = max(max_number, number)
+                            except (ValueError, IndexError):
+                                pass
+                    counter = max_number + 1
+                else:
+                    counter = 1
+                
                 customer_id = f"CUST{counter:03d}"
                 
-                # Check if this customer_id already exists as a username
+                # Check if this customer_id already exists as a username (extra safety)
                 while User.objects.filter(username=customer_id).exists():
                     counter += 1
                     customer_id = f"CUST{counter:03d}"
@@ -143,7 +161,24 @@ class CustomerProfile(BackupMixin, models.Model):
                 from django.contrib.auth import get_user_model
                 User = get_user_model()
                 
-                counter = 1
+                # Get the highest existing customer number
+                from django.apps import apps
+                CustomerProfileModel = apps.get_model('accounts', 'CustomerProfile')
+                existing_customers = CustomerProfileModel.objects.exclude(customer_id__isnull=True).exclude(customer_id='')
+                if existing_customers.exists():
+                    # Extract numbers from existing customer IDs and find the maximum
+                    max_number = 0
+                    for customer in existing_customers:
+                        if customer.customer_id and customer.customer_id.startswith('CUST'):
+                            try:
+                                number = int(customer.customer_id[4:])  # Extract number after 'CUST'
+                                max_number = max(max_number, number)
+                            except (ValueError, IndexError):
+                                pass
+                    counter = max_number + 1
+                else:
+                    counter = 1
+                
                 customer_id = f"CUST{counter:03d}"
                 
                 # Check if this customer_id already exists as a username

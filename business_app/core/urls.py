@@ -5,7 +5,6 @@ from django.conf.urls.static import static
 from django.conf.urls.i18n import i18n_patterns
 from django.shortcuts import redirect
 from django.views.i18n import set_language
-from core import views
 
 urlpatterns = [
     # Django Admin
@@ -28,9 +27,6 @@ urlpatterns += i18n_patterns(
 
     # Core functionality (backup management)
     path("core/", include(("core.urls_core", "core"), namespace="core")),
-
-    # Gemini AI (admin only)
-    # path("gemini/", include(("gemini_ai.urls", "gemini_ai"), namespace="gemini_ai")),  # Temporarily disabled
 
     # Root URL → redirect to custom login
     path("", lambda request: redirect("accounts:login")),

@@ -111,6 +111,7 @@ def dashboard_home(request):
     """Dashboard homepage - show data based on selected date range or monthly data"""
     from django.db.models import Sum, Count
     from django.utils.dateparse import parse_date
+    from datetime import datetime
     
     current_date = timezone.now()
     current_time = timezone.now()
@@ -127,8 +128,6 @@ def dashboard_home(request):
         try:
             start_date = parse_date(start_date_str)
             end_date = parse_date(end_date_str)
-            # Add one day to end_date to include jobs on that day
-            end_date_plus_one = end_date + timedelta(days=1)
         except ValueError:
             # If parsing fails, fall back to monthly view
             start_date = None
@@ -180,7 +179,7 @@ def dashboard_home(request):
         date__lt=end_date_plus_one
     ).aggregate(total=Sum('total'))['total'] or 0
     
-    # Today's revenue from jobs with payments received today
+    # Today's revenue from jobs created today
     today_revenue = Job.objects.filter(
         date=today
     ).aggregate(total=Sum('total'))['total'] or 0
@@ -202,7 +201,6 @@ def dashboard_home(request):
     pending_approvals = Payment.objects.filter(status='pending').count()
     
     # Calculate monthly revenue (current month)
-    from datetime import datetime
     first_day_of_month = today.replace(day=1)
     monthly_revenue = Job.objects.filter(
         date__gte=first_day_of_month,
@@ -211,6 +209,9 @@ def dashboard_home(request):
     
     # Get total users count
     total_users = User.objects.filter(is_deleted=False).count()
+    
+    # Add last updated timestamp
+    last_updated = timezone.now()
     
     context = {
         "current_date": current_date,
@@ -228,6 +229,7 @@ def dashboard_home(request):
         "pending_approvals": pending_approvals,
         "monthly_revenue": monthly_revenue,
         "total_users": total_users,
+        "last_updated": last_updated,
     }
     # Admin dashboard should use the admin-specific template
     return render(request, "dashboards/dashboard_home_admin.html", context)
@@ -322,6 +324,125 @@ def staff_dashboard(request):
     pending_payments = []
     if request.user.groups.filter(name="Staff").exists():
         pending_payments = Payment.objects.filter(status='pending').select_related('recorded_by').order_by('-created_at')[:5]
+    
+    
+def dashboard_data_api(request):
+    """API endpoint to get dashboard data for auto-refresh"""
+    from django.db.models import Sum
+    from datetime import date
+    
+    if not request.user.is_authenticated or not request.user.is_superuser:
+        return JsonResponse({'error': 'Unauthorized'}, status=401)
+    
+    today = date.today()
+    
+    # Import models inside function to avoid linter issues
+    from jobs.models import Job
+    from payments.models import Payment
+    
+    # Calculate today's jobs
+    today_jobs = Job.objects.filter(date=today).count()
+    
+    # Calculate completed jobs (where balance is 0)
+    completed_jobs = Job.objects.filter(bal_amt=0).count()
+    
+    # Calculate pending approvals (pending payments)
+    pending_approvals = Payment.objects.filter(status='pending').count()
+    
+    # Today's revenue from jobs created today
+    today_revenue = Job.objects.filter(date=today).aggregate(
+        total=Sum('total')
+    )['total'] or 0
+    
+    # Calculate monthly revenue (current month)
+    first_day_of_month = today.replace(day=1)
+    monthly_revenue = Job.objects.filter(
+        date__gte=first_day_of_month,
+        date__lte=today
+    ).aggregate(total=Sum('total'))['total'] or 0
+    
+    return JsonResponse({
+        'today_jobs': today_jobs,
+        'completed_jobs': completed_jobs,
+        'pending_approvals': pending_approvals,
+        'today_revenue': float(today_revenue),
+        'monthly_revenue': float(monthly_revenue)
+    })
+
+
+def dashboard_charts_api(request):
+    """API endpoint to get chart data for the dashboard"""
+    from django.db.models import Sum
+    from datetime import date
+    import calendar
+    
+    if not request.user.is_authenticated or not request.user.is_superuser:
+        return JsonResponse({'error': 'Unauthorized'}, status=401)
+    
+    today = date.today()
+    
+    # Import models inside function to avoid linter issues
+    from jobs.models import Job
+    
+    # Monthly revenue trend (last 6 months)
+    revenue_labels = []
+    revenue_values = []
+    
+    for i in range(5, -1, -1):  # Last 6 months
+        if today.month - i > 0:
+            month = today.month - i
+            year = today.year
+        else:
+            month = 12 + (today.month - i)
+            year = today.year - 1
+            
+        month_name = calendar.month_abbr[month]
+        revenue_labels.append(month_name)
+        
+        # Calculate first and last day of the month
+        first_day = date(year, month, 1)
+        if month == 12:
+            last_day = date(year, month, 31)
+        else:
+            last_day = date(year, month + 1, 1) - timedelta(days=1)
+            
+        monthly_revenue = Job.objects.filter(
+            date__gte=first_day,
+            date__lte=last_day
+        ).aggregate(total=Sum('total'))['total'] or 0
+        
+        revenue_values.append(float(monthly_revenue))
+    
+    # Job status distribution
+    completed_jobs = Job.objects.filter(bal_amt=0).count()
+    pending_jobs = Job.objects.filter(bal_amt__gt=0).count()
+    partially_paid_jobs = Job.objects.filter(
+        bal_amt__gt=0,
+        received__gt=0
+    ).count()
+    
+    job_status_labels = ['Completed', 'Pending', 'Partially Paid']
+    job_status_values = [completed_jobs, pending_jobs, partially_paid_jobs]
+    
+    # Pending vs Completed jobs
+    pending_vs_completed_labels = ['Pending', 'Completed']
+    pending_vs_completed_values = [pending_jobs, completed_jobs]
+    
+    return JsonResponse({
+        'revenue_trend': {
+            'labels': revenue_labels,
+            'values': revenue_values
+        },
+        'job_status': {
+            'labels': job_status_labels,
+            'values': job_status_values
+        },
+        'pending_completed': {
+            'labels': pending_vs_completed_labels,
+            'values': pending_vs_completed_values
+        }
+    })
+
     
     context = {
         "current_date": current_date,
@@ -503,10 +624,21 @@ def add_user(request):
                     else:
                         try:
                             user, raw_password, login_link = form.save()
-                            return JsonResponse({
+                            
+                            # If this is a customer, also return customer_id and press_name
+                            response_data = {
                                 'success': True,
                                 'message': f"User {user.username} created successfully! Password: {raw_password}. Login at: {login_link}"
-                            })
+                            }
+                            
+                            # Add customer-specific data if this is a customer
+                            if hasattr(user, 'customer_profile') and user.customer_profile:
+                                response_data.update({
+                                    'customer_id': user.customer_profile.customer_id,
+                                    'press_name': user.customer_profile.press_name
+                                })
+                            
+                            return JsonResponse(response_data)
                         except Exception as e:
                             error_message = str(e)
                             # Check for UNIQUE constraint errors
@@ -552,6 +684,16 @@ def add_user(request):
                     try:
                         user, raw_password, login_link = form.save()
                         messages.success(request, f"User {user.username} created successfully! Password: {raw_password}. Login at: {login_link}")
+                        
+                        # If this is an AJAX request and it's a customer, return customer data
+                        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' and hasattr(user, 'customer_profile') and user.customer_profile:
+                            return JsonResponse({
+                                'success': True,
+                                'message': f"User {user.username} created successfully! Password: {raw_password}. Login at: {login_link}",
+                                'customer_id': user.customer_profile.customer_id,
+                                'press_name': user.customer_profile.press_name
+                            })
+                        
                         return redirect("accounts:all_users")
                     except Exception as e:
                         error_message = str(e)

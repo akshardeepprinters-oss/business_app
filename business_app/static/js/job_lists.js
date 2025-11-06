@@ -396,7 +396,11 @@ function bulkDeleteJobsDirect() {
     console.log("Direct bulk delete jobs called");
     
     // Get selected job IDs
-    const selectedJobs = Array.from(document.querySelectorAll('.job-checkbox:checked')).map(cb => cb.value);
+    const selectedJobs = Array.from(document.querySelectorAll('.job-checkbox:checked')).map(cb => ({
+        id: cb.value,
+        jobNo: cb.dataset.jobNo || 'Unknown Job',
+        partyName: cb.dataset.partyName || 'Unknown Party'
+    }));
     
     if (selectedJobs.length === 0) {
         alert('Please select at least one job to delete');
@@ -404,7 +408,7 @@ function bulkDeleteJobsDirect() {
     }
     
     // Store targets for confirmation
-    currentBulkDeleteTargets = selectedJobs.map(id => ({ id: id }));
+    currentBulkDeleteTargets = selectedJobs;
     
     // Show confirmation modal
     showBulkDeleteConfirmation(selectedJobs.length);
@@ -433,7 +437,19 @@ function showBulkDeleteConfirmation(count) {
 /**
  * Perform bulk delete directly
  */
-function performBulkDeleteDirect(jobIds) {
+function performBulkDeleteDirect() {
+    // Get job IDs from the global variable
+    const jobIds = currentBulkDeleteTargets.map(item => item.id);
+    
+    // Validate we have job IDs
+    if (!jobIds || jobIds.length === 0) {
+        console.error('No job IDs provided for bulk delete');
+        showMessage('No jobs selected for deletion', 'error');
+        return;
+    }
+    
+    console.log('Performing bulk delete for job IDs:', jobIds);
+    
     // Show loading state on confirmation button
     const confirmButton = document.getElementById('confirmBulkDeleteBtn');
     const originalButtonText = confirmButton.innerHTML;
@@ -444,22 +460,59 @@ function performBulkDeleteDirect(jobIds) {
     document.getElementById('bulkDeleteConfirmationModal').classList.add('processing');
     
     // Make API request to delete the jobs
+    // Create form data
+    const formData = new FormData();
+    jobIds.forEach(id => formData.append('job_ids', id));
+    const csrfToken = getCsrfToken();
+    formData.append('csrfmiddlewaretoken', csrfToken);
+    
+    // Log the data being sent
+    console.log('Sending bulk delete request with job IDs:', jobIds);
+    console.log('CSRF Token:', csrfToken);
+    for (let pair of formData.entries()) {
+        console.log(pair[0] + ': ' + pair[1]);
+    }
+    
+    // Validate CSRF token
+    if (!csrfToken) {
+        console.error('CSRF token is missing');
+        showMessage('Security token missing. Please refresh the page and try again.', 'error');
+        resetBulkDeleteButton(confirmButton, originalButtonText);
+        return;
+    }
+
     fetch('/jobs/bulk-delete-jobs/', {
         method: 'POST',
+        body: formData,
         headers: {
-            'X-CSRFToken': getCsrfToken(),
             'X-Requested-With': 'XMLHttpRequest',
-            'Content-Type': 'application/json',
         },
         credentials: 'include',
-        body: JSON.stringify({ job_ids: jobIds })
     })
     .then(response => {
-        // Check if response is OK (status 200-299)
-        if (!response.ok) {
-            throw new Error(`Server responded with status: ${response.status}`);
-        }
-        return response.json();
+        // Log the response status
+        console.log('Bulk delete response status:', response.status);
+        
+        // Always try to parse as JSON first
+        return response.text().then(text => {
+            console.log('Bulk delete response text:', text.substring(0, 500));
+            // Check if response is JSON
+            try {
+                const jsonData = JSON.parse(text);
+                if (!response.ok && !jsonData.success) {
+                    throw new Error(jsonData.message || `Server responded with status: ${response.status}`);
+                }
+                return jsonData;
+            } catch (e) {
+                // If not JSON, it's probably HTML error page
+                if (text.startsWith('<')) {
+                    console.error('Server returned HTML instead of JSON');
+                    throw new Error(`Server error (${response.status}): An unexpected error occurred. Please check server logs.`);
+                } else {
+                    throw new Error(`Server responded with status: ${response.status} - ${text}`);
+                }
+            }
+        });
     })
     .then(data => {
         if (data.success) {
@@ -509,7 +562,11 @@ function performBulkDeleteDirect(jobIds) {
  */
 function bulkDeleteJobs() {
     // Get selected job IDs
-    const selectedJobs = Array.from(document.querySelectorAll('.job-checkbox:checked')).map(cb => cb.value);
+    const selectedJobs = Array.from(document.querySelectorAll('.job-checkbox:checked')).map(cb => ({
+        id: cb.value,
+        jobNo: cb.dataset.jobNo || 'Unknown Job',
+        partyName: cb.dataset.partyName || 'Unknown Party'
+    }));
     
     if (selectedJobs.length === 0) {
         alert('Please select at least one job to delete');
@@ -517,7 +574,7 @@ function bulkDeleteJobs() {
     }
     
     // Store targets for confirmation
-    currentBulkDeleteTargets = selectedJobs.map(id => ({ id: id }));
+    currentBulkDeleteTargets = selectedJobs;
     
     // Show confirmation modal
     showBulkDeleteConfirmation(selectedJobs.length);
@@ -553,22 +610,48 @@ function performBulkDelete() {
     document.getElementById('bulkDeleteConfirmationModal').classList.add('processing');
     
     // Make API request to delete the jobs
+    // Create form data
+    const formData = new FormData();
+    selectedJobs.forEach(id => formData.append('job_ids', id));
+    const csrfToken = getCsrfToken();
+    formData.append('csrfmiddlewaretoken', csrfToken);
+    
+    // Log the data being sent
+    console.log('Sending bulk delete request with job IDs:', selectedJobs);
+    console.log('CSRF Token:', csrfToken);
+    for (let pair of formData.entries()) {
+        console.log(pair[0] + ': ' + pair[1]);
+    }
+
     fetch('/jobs/bulk-delete-jobs/', {
         method: 'POST',
+        body: formData,
         headers: {
-            'X-CSRFToken': getCsrfToken(),
             'X-Requested-With': 'XMLHttpRequest',
-            'Content-Type': 'application/json',
         },
         credentials: 'include',
-        body: JSON.stringify({ job_ids: selectedJobs })
     })
     .then(response => {
-        // Check if response is OK (status 200-299)
-        if (!response.ok) {
-            throw new Error(`Server responded with status: ${response.status}`);
-        }
-        return response.json();
+        // Always try to parse as JSON first
+        return response.text().then(text => {
+            console.log('Bulk delete response text:', text.substring(0, 500));
+            // Check if response is JSON
+            try {
+                const jsonData = JSON.parse(text);
+                if (!response.ok && !jsonData.success) {
+                    throw new Error(jsonData.message || `Server responded with status: ${response.status}`);
+                }
+                return jsonData;
+            } catch (e) {
+                // If not JSON, it's probably HTML error page
+                if (text.startsWith('<')) {
+                    console.error('Server returned HTML instead of JSON');
+                    throw new Error(`Server error (${response.status}): An unexpected error occurred. Please check server logs.`);
+                } else {
+                    throw new Error(`Server responded with status: ${response.status} - ${text}`);
+                }
+            }
+        });
     })
     .then(data => {
         if (data.success) {
@@ -666,19 +749,36 @@ function performDelete(jobId) {
     document.getElementById('deleteConfirmationModal').classList.add('processing');
 
     // Make API request to delete the job
+    // Create form data
+    const formData = new FormData();
+    formData.append('csrfmiddlewaretoken', getCsrfToken());
+
     fetch(`/jobs/delete-job/${jobId}/`, {
         method: 'POST',
+        body: formData,
         headers: {
-            'X-CSRFToken': getCsrfToken(),
             'X-Requested-With': 'XMLHttpRequest',
-            'Content-Type': 'application/json',
         },
         credentials: 'include',
     })
     .then(response => {
         // Check if response is OK (status 200-299)
         if (!response.ok) {
-            throw new Error(`Server responded with status: ${response.status}`);
+            // Try to get error details from response
+            return response.text().then(text => {
+                // Check if response is JSON
+                try {
+                    const jsonData = JSON.parse(text);
+                    throw new Error(jsonData.message || `Server responded with status: ${response.status}`);
+                } catch (e) {
+                    // If not JSON, it's probably HTML error page
+                    if (text.startsWith('<')) {
+                        throw new Error(`Server error (${response.status}): Please check server logs`);
+                    } else {
+                        throw new Error(`Server responded with status: ${response.status} - ${text}`);
+                    }
+                }
+            });
         }
         return response.json();
     })
@@ -906,22 +1006,50 @@ function exportToExcel() {
 // ==================== UTILITY FUNCTIONS ====================
 
 /**
+ * Reset bulk delete button state
+ */
+function resetBulkDeleteButton(button, originalText) {
+    if (button) {
+        button.disabled = false;
+        button.innerHTML = originalText;
+    }
+    const modal = document.getElementById('bulkDeleteConfirmationModal');
+    if (modal) {
+        modal.classList.remove('processing');
+    }
+}
+
+/**
  * Get CSRF token
  */
 function getCsrfToken() {
-    const csrfInput = document.querySelector('[name=csrfmiddlewaretoken]');
+    // Try multiple methods to get CSRF token
+    
+    // Method 1: Look for hidden input with csrfmiddlewaretoken
+    const csrfInput = document.querySelector('input[name=csrfmiddlewaretoken]');
     if (csrfInput) {
+        console.log('CSRF token found in input field:', csrfInput.value);
         return csrfInput.value;
     }
-
+    
+    // Method 2: Look for meta tag
+    const metaTag = document.querySelector('meta[name=csrf-token]');
+    if (metaTag) {
+        console.log('CSRF token found in meta tag:', metaTag.getAttribute('content'));
+        return metaTag.getAttribute('content');
+    }
+    
+    // Method 3: Look in cookies
     const cookies = document.cookie.split(';');
     for (let cookie of cookies) {
         const [name, value] = cookie.trim().split('=');
         if (name === 'csrftoken') {
+            console.log('CSRF token found in cookie:', value);
             return value;
         }
     }
-
+    
+    console.error('CSRF token not found!');
     return '';
 }
 
@@ -1017,12 +1145,15 @@ function togglePaymentStatus(jobId, jobNo, partyName) {
     });
     
     // Make API request to update payment status
+    // Create form data
+    const formData = new FormData();
+    formData.append('csrfmiddlewaretoken', getCsrfToken());
+
     fetch(`/jobs/toggle-payment-status/${jobId}/`, {
         method: 'POST',
+        body: formData,
         headers: {
-            'X-CSRFToken': getCsrfToken(),
             'X-Requested-With': 'XMLHttpRequest',
-            'Content-Type': 'application/json',
         },
         credentials: 'include',
     })

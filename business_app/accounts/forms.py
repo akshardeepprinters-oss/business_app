@@ -39,8 +39,8 @@ class UserCreateForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         # CORRECTED: Call the parent's __init__ method properly
         super().__init__(*args, **kwargs)
-        self.fields['first_name'] = forms.CharField(max_length=30, required=True, label="First Name")
-        self.fields['last_name'] = forms.CharField(max_length=30, required=True, label="Last Name")
+        self.fields['first_name'] = forms.CharField(max_length=30, required=False, label="First Name")
+        self.fields['last_name'] = forms.CharField(max_length=30, required=False, label="Last Name")
         self.fields['email'] = forms.EmailField(required=True, label="Email")
 
     def clean_email(self):

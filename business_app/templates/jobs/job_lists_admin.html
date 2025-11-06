@@ -1,12 +1,40 @@
-{% extends "base.html" %}
+{% extends "dashboard_base.html" %}
 {% load static %}
 {% block title %}Job Lists{% endblock %}
 
-{% block extra_css %}
-<link href="{% static 'css/job_lists.css' %}" rel="stylesheet">
+{% block extra_head %}
 <style>
-  :root {
-    --primary: #9966CC;
+  .table-responsive {
+    max-height: 70vh;
+  }
+  
+  .fit-content {
+    width: 1%;
+    white-space: nowrap;
+  }
+  
+  .sortable-header {
+    user-select: none;
+  }
+  
+  .sort-icon.active {
+    color: #9966CC !important;
+  }
+  
+  .shadow-soft {
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  }
+  
+  .shadow-soft-md {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  }
+  
+  .bg-primary {
+    background-color: #9966CC;
+  }
+  
+  .text-primary {
+    color: #9966CC;
   }
 </style>
 {% endblock %}
@@ -15,7 +43,7 @@
     <h2 class="text-3xl font-bold text-[#9966CC]">Job Lists</h2>
     
     <!-- Bulk delete form -->
-    <form id="bulkDeleteForm" action="/jobs/bulk-delete-jobs/" method="POST">
+    <form id="bulkDeleteForm" action="{% url 'jobs:bulk_delete_jobs' %}" method="POST">
       {% csrf_token %}
       <div id="selectedJobIds"></div>
     </form>
@@ -55,7 +83,7 @@
             class="text-white bg-gradient-to-r from-cyan-400 via-cyan-500 to-cyan-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-cyan-300 dark:focus:ring-cyan-800 shadow-lg shadow-cyan-500/50 dark:shadow-lg dark:shadow-cyan-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
             <i class="fab fa-whatsapp text-lg"></i>
           </button>
-          <button type="button" onclick="submitBulkDelete()" title="Delete Selected"
+          <button type="button" onclick="bulkDeleteJobsDirect()" title="Delete Selected"
             class="text-white bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 shadow-lg shadow-red-500/50 dark:shadow-lg dark:shadow-red-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
             <i class="fas fa-trash text-lg"></i>
           </button>
@@ -208,84 +236,61 @@
                 </div>
               </th>
               <th class="px-4 py-3 text-left">
-                <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Description</span>
-              </th>
-              <th class="px-4 py-3 text-left">
                 <span class="text-xs font-medium text-gray-700 uppercase tracking-wider">Actions</span>
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-200">
+          <tbody>
             {% for job in jobs %}
-            <tr class="job-row hover:bg-gray-50 transition-colors duration-150" data-job-id="{{ job.id }}">
-              <td class="text-center px-4 py-3 w-12">
-                <input type="checkbox" name="job_ids" value="{{ job.id }}"
-                  class="job-checkbox rounded border-gray-300 text-primary focus:ring-primary h-4 w-4 shadow-soft"
-                  form="bulkDeleteForm">
+            <tr class="border-b border-gray-200 hover:bg-gray-50 transition-colors duration-150"
+              data-job-id="{{ job.id }}">
+              <td class="px-4 py-3 text-center">
+                <input type="checkbox" class="job-checkbox rounded border-gray-300 text-primary focus:ring-primary h-4 w-4 shadow-soft" name="job_ids"
+                  value="{{ job.id }}" data-job-id="{{ job.id }}" data-job-no="{{ job.job_no|default:'Unnamed Job' }}"
+                  data-party-name="{{ job.party_name }}">
               </td>
-              <td class="px-4 py-3 text-sm font-medium text-gray-900">
-                {% if job.job_no %}
-                  {% if job.approval_status == "Pending" %}
-                  <span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs font-semibold">{{ job.job_no }}</span>
-                  {% else %}
-                  <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-semibold">{{ job.job_no }}</span>
-                  {% endif %}
-                {% else %}
-                <span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs">No Number</span>
-                {% endif %}
+              <td class="px-4 py-3 text-sm font-medium text-gray-900">{{ job.job_no|default:'-' }}</td>
+              <td class="px-4 py-3 text-sm text-gray-700">{{ job.date|date:"d M Y" }}</td>
+              <td class="px-4 py-3 text-sm text-gray-700">{{ job.party_name }}</td>
+              <td class="px-4 py-3 text-sm text-gray-700">{{ job.job_size }}</td>
+              <td class="px-4 py-3 text-sm text-gray-700">{{ job.paper }}</td>
+              <td class="px-4 py-3 text-sm text-gray-700">{{ job.quantity }}</td>
+              <td class="px-4 py-3 text-sm font-medium text-gray-900">₹{{ job.total|floatformat:2 }}</td>
+              <td class="px-4 py-3 text-sm font-medium text-gray-900">₹{{ job.received|floatformat:2 }}</td>
+              <td class="px-4 py-3 text-sm font-medium {% if job.bal_amt > 0 %}text-red-600{% else %}text-green-600{% endif %}">
+                ₹{{ job.bal_amt|floatformat:2 }}
               </td>
-              <td class="px-4 py-3 text-sm text-gray-500">
-                {{ job.date|date:"M d, Y" }}
-              </td>
-              <td class="px-4 py-3 text-sm font-medium text-gray-900 fit-content">
-                {{ job.party_name }}
-              </td>
-              <td class="px-4 py-3 text-sm text-gray-500 fit-content">
-                {{ job.job_size }}
-              </td>
-              <td class="px-4 py-3 text-sm text-gray-500">
-                {{ job.paper|truncatechars:15 }}
-              </td>
-              <td class="px-4 py-3 text-sm text-gray-500">
-                {{ job.quantity }}
-              </td>
-              <td class="px-4 py-3 text-sm font-medium text-gray-900">
-                ₹{{ job.total|floatformat:0 }}
-              </td>
-              <td class="px-4 py-3 text-sm text-green-600 font-medium">
-                ₹{{ job.received|floatformat:0 }}
-              </td>
-              <td
-                class="px-4 py-3 text-sm {% if job.bal_amt > 0 %}text-red-600{% else %}text-green-600{% endif %} font-medium">
-                ₹{{ job.bal_amt|floatformat:0 }}
-              </td>
-              <td class="px-4 py-3">
-                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full 
-                    {% if job.payment_type == 'CREDIT' %}bg-red-100 text-red-800
-                    {% elif job.payment_type == 'RECIEVED' or job.payment_type == 'RECEIVED' %}bg-green-100 text-green-800
-                    {% else %}bg-blue-100 text-blue-800{% endif %}">
+              <td class="px-4 py-3 text-sm">
+                <span
+                  class="px-2 py-1 text-xs font-semibold rounded-full {% if job.payment_type == 'PENDING' %}bg-yellow-100 text-yellow-800{% elif job.payment_type == 'PARTIAL' %}bg-blue-100 text-blue-800{% elif job.payment_type == 'RECEIVED' or job.payment_type == 'RECIEVED' %}bg-green-100 text-green-800{% else %}bg-gray-100 text-gray-800{% endif %}">
                   {{ job.payment_type }}
                 </span>
               </td>
-              <td class="px-4 py-3 text-sm text-gray-500">
-                {{ job.job_details|truncatechars:50 }}
-              </td>
-              <td class="px-4 py-3 text-sm text-gray-500">
-                <div class="flex space-x-2">
-                  {% if job.approval_status == "Pending" %}
-                  <!-- Edit button for pending jobs -->
-                  <a href="{% url 'jobs:edit_job' job.id %}" 
-                     class="text-blue-500 hover:text-blue-600 transition-colors h-8 w-8 flex items-center justify-center rounded-lg shadow-soft hover:shadow-soft-md bg-white"
-                     title="Edit Pending Job">
+              <td class="px-4 py-3 text-sm">
+                <div class="flex space-x-1">
+                  {% if job.is_approved == False %}
+                  <!-- Action buttons for unapproved jobs -->
+                  <button onclick="editJob({{ job.id }})"
+                    class="text-blue-500 hover:text-blue-600 transition-colors h-8 w-8 flex items-center justify-center rounded-lg shadow-soft hover:shadow-soft-md bg-white">
                     <i class="fas fa-edit text-sm"></i>
-                  </a>
+                  </button>
+                  <form action="{% url 'jobs:delete_job' job_id=job.id %}" method="POST" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit"
+                      class="text-red-500 hover:text-red-600 transition-colors h-8 w-8 flex items-center justify-center rounded-lg shadow-soft hover:shadow-soft-md bg-white"
+                      title="Delete {{ job.job_no|default:'Unnamed Job' }}"
+                      aria-label="Delete job {{ job.job_no|default:'Unnamed Job' }}"
+                      onclick="return confirm('Are you sure you want to delete {{ job.job_no|default:'Unnamed Job' }} for {{ job.party_name }}?')">
+                      <i class="fas fa-trash text-sm"></i>
+                    </button>
+                  </form>
                   {% else %}
                   <!-- Regular action buttons for approved jobs -->
                   <button onclick="editJob({{ job.id }})"
                     class="text-blue-500 hover:text-blue-600 transition-colors h-8 w-8 flex items-center justify-center rounded-lg shadow-soft hover:shadow-soft-md bg-white">
                     <i class="fas fa-edit text-sm"></i>
                   </button>
-                  <form action="/jobs/delete-job/{{ job.id }}/" method="POST" style="display: inline;">
+                  <form action="{% url 'jobs:delete_job' job_id=job.id %}" method="POST" style="display: inline;">
                     {% csrf_token %}
                     <button type="submit"
                       class="text-red-500 hover:text-red-600 transition-colors h-8 w-8 flex items-center justify-center rounded-lg shadow-soft hover:shadow-soft-md bg-white"
@@ -405,7 +410,7 @@
             <i class="fas fa-times mr-1"></i>Cancel
           </button>
           <button type="button" id="confirmBulkDeleteBtn"
-            onclick="performBulkDeleteDirect(currentBulkDeleteTargets.map(item => item.id))"
+            onclick="performBulkDeleteDirect()"
             class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors flex items-center">
             <i class="fas fa-trash mr-1"></i>Delete Selected
           </button>

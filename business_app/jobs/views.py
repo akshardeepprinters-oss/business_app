@@ -104,6 +104,22 @@ def job_entry(request):
                 job_data['approval_status'] = "Pending"
             job_data['created_by'] = request.user
             
+            # Link to customer if customer_id is provided
+            customer_id = request.POST.get('customer_id', '').strip()
+            if customer_id:
+                try:
+                    from accounts.models import CustomerProfile
+                    # If customer_id is just a number, format it as CUSTXXX
+                    if customer_id.isdigit():
+                        formatted_customer_id = f"CUST{int(customer_id):03d}"
+                        customer_profile = CustomerProfile.objects.get(customer_id=formatted_customer_id)
+                    else:
+                        customer_profile = CustomerProfile.objects.get(customer_id=customer_id)
+                    job_data['customer'] = customer_profile
+                except CustomerProfile.DoesNotExist:
+                    # If customer not found, we'll link by press name in the model's save method
+                    pass
+            
             # Create the job entry
             job = Job.objects.create(**job_data)
             
@@ -232,17 +248,15 @@ def job_entry(request):
 
 
 @login_required
-def job_entry_staff(request):
-    """
-    Simple staff-facing job entry page.
-    Add form handling/context as needed later.
-    """
+@login_required
+@admin_required
+def job_entry(request):
     if request.method == "POST":
         try:
             # Debug: Print all POST data
-            print("[STAFF JOB ENTRY] POST data:", dict(request.POST))
+            print("[ADMIN JOB ENTRY] POST data:", dict(request.POST))
             
-            # Extract form data
+            # Extract form data with correct field mappings
             # Use final values from hidden inputs if available, otherwise use regular inputs
             job_data = {
                 'job_no': request.POST.get('job_no_final', request.POST.get('job_no', '')).strip(),
@@ -269,7 +283,7 @@ def job_entry_staff(request):
             }
             
             # Debug: Print extracted data
-            print("[STAFF JOB ENTRY] Extracted job_data:", job_data)
+            print("[ADMIN JOB ENTRY] Extracted job_data:", job_data)
             
             # Validate required fields
             if not job_data.get('job_no', '').strip():
@@ -298,6 +312,17 @@ def job_entry_staff(request):
             else:
                 job_data['approval_status'] = "Pending"
             job_data['created_by'] = request.user
+            
+            # Link to customer if customer_id is provided
+            customer_id = request.POST.get('customer_id', '').strip()
+            if customer_id:
+                try:
+                    from accounts.models import CustomerProfile
+                    customer_profile = CustomerProfile.objects.get(customer_id=customer_id)
+                    job_data['customer'] = customer_profile
+                except CustomerProfile.DoesNotExist:
+                    # If customer not found, we'll link by press name in the model's save method
+                    pass
             
             # Create the job entry
             job = Job.objects.create(**job_data)
@@ -363,7 +388,7 @@ def job_entry_staff(request):
                 print(f"[STOCK ERROR] Error processing stock deduction: {str(e)}")
             
             # Debug: Print created job
-            print(f"[STAFF JOB ENTRY] Created job: ID={job.id}, job_no={job.job_no}, party_name={job.party_name}")
+            print(f"[ADMIN JOB ENTRY] Created job: ID={job.id}, job_no={job.job_no}, party_name={job.party_name}")
             
             # Automatically create payment if received amount > 0
             # When a new job is created:
@@ -405,11 +430,11 @@ def job_entry_staff(request):
                 })
             
             # Redirect to job lists page for non-AJAX requests
-            return redirect("jobs:job_lists_staff")
+            return redirect("jobs:job_lists")
             
         except Exception as e:
             # Handle errors
-            print(f"[STAFF JOB ENTRY] Error: {str(e)}")
+            print(f"[ADMIN JOB ENTRY] Error: {str(e)}")
             
             # Check if it's an AJAX request
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
@@ -419,11 +444,11 @@ def job_entry_staff(request):
                 })
             
             messages.error(request, f"Error saving job entry: {str(e)}")
-            return render(request, "jobs/job_entry_staff.html", {
+            return render(request, "jobs/job_entry_admin.html", {
                 "error": f"Error saving job entry: {str(e)}"
             })
     
-    return render(request, "jobs/job_entry_staff.html")
+    return render(request, "jobs/job_entry_admin.html")
 
 
 @login_required
@@ -697,45 +722,6 @@ def test_sorting_fixed(request):
     return render(request, "test_sorting_fixed.html")
 
 
-@require_http_methods(["GET"])
-@login_required
-def generate_job_number(request):
-    """Generate a unique job number for new job entries"""
-    try:
-        # Get the latest job number from the database
-        latest_job = Job.objects.exclude(job_no__isnull=True).exclude(job_no='').order_by('-id').first()
-        
-        if latest_job and latest_job.job_no:
-            try:
-                # Extract number from job_no (assuming format like "JOB001", "JOB002", etc.)
-                if latest_job.job_no.startswith('JOB'):
-                    last_number = int(latest_job.job_no[3:])
-                else:
-                    # If it's just a number
-                    last_number = int(latest_job.job_no)
-                next_number = last_number + 1
-            except (ValueError, TypeError):
-                # If parsing fails, start from 1
-                next_number = 1
-        else:
-            # No previous jobs, start from 1
-            next_number = 1
-        
-        # Format the job number (you can customize this format)
-        job_number = f"JOB{next_number:03d}"  # e.g., JOB001, JOB002, etc.
-        
-        return JsonResponse({
-            'success': True,
-            'job_number': job_number
-        })
-        
-    except Exception as e:
-        return JsonResponse({
-            'success': False,
-            'message': f'Error generating job number: {str(e)}'
-        })
-
-
 @login_required
 @admin_required
 def edit_job(request, job_id):
@@ -860,92 +846,106 @@ def delete_job(request, job_id):
 @admin_required
 def bulk_delete_jobs(request):
     """Delete multiple jobs at once"""
-    # Check if user is admin or staff
-    if not (hasattr(request.user, 'is_admin') and request.user.is_admin) and not (hasattr(request.user, 'is_staff') and request.user.is_staff):
-        error_msg = "You don't have permission to delete jobs."
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return JsonResponse({
-                'success': False,
-                'message': error_msg
-            })
-        messages.error(request, error_msg)
-        return redirect('accounts:login')
-        
-    if request.method == "POST":
-        job_ids = request.POST.getlist('job_ids')
-        if job_ids:
-            deleted_count = 0
-            failed_count = 0
-            failed_jobs = []
-            
-            for job_id in job_ids:
-                try:
-                    job = Job.objects.get(id=job_id)
-                    # Create a backup in DeletedJob
-                    DeletedJob.objects.create(
-                        date=job.date,
-                        party_name=job.party_name,
-                        job_size=job.job_size,
-                        paper=job.paper,
-                        quantity=job.quantity,
-                        total=job.total,
-                        payment_type=job.payment_type,
-                        job_details=job.job_details,
-                        ctp=job.ctp,
-                        paper_by=job.paper_by,
-                        narration=job.narration,
-                        lami_size=job.lami_size,
-                        enve_size=job.enve_size,
-                        ctp_no=job.ctp_no,
-                        cost=job.cost,
-                        paper_cost=job.paper_cost,
-                        lami_cost=job.lami_cost,
-                        enve_cost=job.enve_cost,
-                        received=job.received,
-                        bal_amt=job.bal_amt,
-                    )
-                    job.delete()
-                    deleted_count += 1
-                except Job.DoesNotExist:
-                    failed_count += 1
-                    failed_jobs.append(f"Job ID {job_id} not found")
-                except Exception as e:
-                    failed_count += 1
-                    failed_jobs.append(f"Job ID {job_id}: {str(e)}")
-            
-            # Prepare response message
-            if deleted_count > 0 and failed_count == 0:
-                message = f"Successfully moved {deleted_count} job{'s' if deleted_count != 1 else ''} to the recycle bin."
-            elif deleted_count > 0 and failed_count > 0:
-                message = f"Moved {deleted_count} job{'s' if deleted_count != 1 else ''} to the recycle bin. Failed to delete {failed_count} job{'s' if failed_count != 1 else ''}."
-            else:
-                message = f"Failed to delete {failed_count} job{'s' if failed_count != 1 else ''}."
-            
-            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-                return JsonResponse({
-                    'success': deleted_count > 0,
-                    'message': message,
-                    'details': {
-                        'deleted_count': deleted_count,
-                        'failed_count': failed_count,
-                        'failed_jobs': failed_jobs
-                    }
-                })
-            
-            if deleted_count > 0:
-                messages.success(request, message)
-            else:
-                messages.error(request, message)
-        else:
-            error_msg = "No jobs were selected for deletion."
+    try:
+        # Check if user is admin or staff
+        from core.template_utils import is_admin, is_staff_user
+        if not (is_admin(request.user) or is_staff_user(request.user)):
+            error_msg = "You don't have permission to delete jobs."
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return JsonResponse({
                     'success': False,
                     'message': error_msg
                 })
             messages.error(request, error_msg)
-    
-    return redirect('jobs:job_lists')
+            return redirect('accounts:login')
+            
+        if request.method == "POST":
+            job_ids = request.POST.getlist('job_ids')
+            if job_ids:
+                deleted_count = 0
+                failed_count = 0
+                failed_jobs = []
+                
+                for job_id in job_ids:
+                    try:
+                        job = Job.objects.get(id=job_id)
+                        # Create a backup in DeletedJob
+                        DeletedJob.objects.create(
+                            date=job.date,
+                            party_name=job.party_name,
+                            job_size=job.job_size,
+                            paper=job.paper,
+                            quantity=job.quantity,
+                            total=job.total,
+                            payment_type=job.payment_type,
+                            job_details=job.job_details,
+                            ctp=job.ctp,
+                            paper_by=job.paper_by,
+                            narration=job.narration,
+                            lami_size=job.lami_size,
+                            enve_size=job.enve_size,
+                            ctp_no=job.ctp_no,
+                            cost=job.cost,
+                            paper_cost=job.paper_cost,
+                            lami_cost=job.lami_cost,
+                            enve_cost=job.enve_cost,
+                            received=job.received,
+                            bal_amt=job.bal_amt,
+                        )
+                        job.delete()
+                        deleted_count += 1
+                    except Job.DoesNotExist:
+                        failed_count += 1
+                        failed_jobs.append(f"Job ID {job_id} not found")
+                    except Exception as e:
+                        failed_count += 1
+                        failed_jobs.append(f"Job ID {job_id}: {str(e)}")
+                
+                # Prepare response message
+                if deleted_count > 0 and failed_count == 0:
+                    message = f"Successfully moved {deleted_count} job{'s' if deleted_count != 1 else ''} to the recycle bin."
+                elif deleted_count > 0 and failed_count > 0:
+                    message = f"Moved {deleted_count} job{'s' if deleted_count != 1 else ''} to the recycle bin. Failed to delete {failed_count} job{'s' if failed_count != 1 else ''}."
+                else:
+                    message = f"Failed to delete {failed_count} job{'s' if failed_count != 1 else ''}."
+                
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({
+                        'success': deleted_count > 0,
+                        'message': message,
+                        'details': {
+                            'deleted_count': deleted_count,
+                            'failed_count': failed_count,
+                            'failed_jobs': failed_jobs
+                        }
+                    })
+                
+                if deleted_count > 0:
+                    messages.success(request, message)
+                else:
+                    messages.error(request, message)
+            else:
+                error_msg = "No jobs were selected for deletion."
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({
+                        'success': False,
+                        'message': error_msg
+                    })
+                messages.error(request, error_msg)
+        
+        return redirect('jobs:job_lists')
+    except Exception as e:
+        # Handle any unexpected errors
+        import traceback
+        error_msg = f"An unexpected error occurred: {str(e)}"
+        print(f"Unexpected error in bulk_delete_jobs: {traceback.format_exc()}")  # Log the full traceback
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({
+                'success': False,
+                'message': error_msg
+            })
+        messages.error(request, error_msg)
+        return redirect('jobs:job_lists')
 
 
 @login_required
@@ -1690,4 +1690,44 @@ def get_last_job_date(request):
         return JsonResponse({
             'success': False,
             'message': f'Error fetching last job date: {str(e)}'
+        })
+
+
+@login_required
+@admin_required
+def generate_job_number(request):
+    """API endpoint to generate a new job number with 4-digit padding"""
+    try:
+        # Get the highest existing job number
+        latest_job = Job.objects.filter(job_no__isnull=False).exclude(job_no='').order_by('-job_no').first()
+        
+        if latest_job and latest_job.job_no:
+            # Extract the numeric part from the job number (e.g., "JOB0001" -> 1)
+            try:
+                # Remove any non-numeric characters from the end of the job number
+                import re
+                numeric_part = re.search(r'(\d+)$', latest_job.job_no)
+                if numeric_part:
+                    next_number = int(numeric_part.group(1)) + 1
+                else:
+                    # If no numeric part found, start from 1
+                    next_number = 1
+            except (ValueError, AttributeError):
+                # If there's an error parsing, start from 1
+                next_number = 1
+        else:
+            # If no jobs exist, start from 1
+            next_number = 1
+        
+        # Format the job number as JOB0001, JOB0002, etc. (4-digit padding)
+        job_number = f"JOB{next_number:04d}"
+        
+        return JsonResponse({
+            'success': True,
+            'job_number': job_number
+        })
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'message': f'Error generating job number: {str(e)}'
         })

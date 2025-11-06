@@ -1,56 +1,46 @@
-# accounts/urls.py
-
 from django.urls import path
-from . import views
-from . import api_views
+from django.http import JsonResponse
+from . import views, api_views
+from .models import CustomerProfile
 
 app_name = "accounts"
 
 urlpatterns = [
+    # Authentication URLs
+    path("login/", views.custom_login, name="login"),
+    path("logout/", views.custom_logout, name="logout"),
+    
+    # Dashboard URLs
     path("dashboard/", views.dashboard_home, name="dashboard"),
     path("dashboard-home/", views.dashboard_home, name="dashboard_home"),
-    path("customer-dashboard/", views.customer_dashboard, name="customer_dashboard"),
     path("staff-dashboard/", views.staff_dashboard, name="staff_dashboard"),
-    path("job-entries/", views.job_entries, name="job_entries"),
-    path("all-users/", views.all_users, name="all_users"),
-
-    # User management
+    path("customer-dashboard/", views.customer_dashboard, name="customer_dashboard"),
+    
+    # User Management URLs (Admin only)
     path("add-user/", views.add_user, name="add_user"),
+    path("all-users/", views.all_users, name="all_users"),
     path("edit-user/<int:user_id>/", views.edit_user, name="edit_user"),
-    path("delete/<int:user_id>/", views.delete_user, name="delete_user"),
-    path("bulk-delete/", views.bulk_delete_users, name="bulk_delete_users"),
-    path("bulk-restore/", views.bulk_restore_users, name="bulk_restore_users"),
-    path("restore/<int:deleted_user_id>/", views.restore_user, name="restore_user"),
-    path("payments/", views.payment_management, name="payment_management"),
-
-    # Recycle bin
-    path("recycle-bin/", views.recycle_bin, name="recycle_bin"),
-    path('user/<int:deleted_user_id>/permanent-delete/', views.permanent_delete_user, name='permanent_delete_user'),
-    path("bulk-permanent-delete/", views.bulk_permanent_delete_users, name="bulk_permanent_delete_users"),
-    
-    # Admin tools
+    path("delete-user/<int:user_id>/", views.delete_user, name="delete_user"),
+    path("bulk-delete-users/", views.bulk_delete_users, name="bulk_delete_users"),
+    path("restore-user/<int:deleted_user_id>/", views.restore_user, name="restore_user"),
+    path("bulk-restore-users/", views.bulk_restore_users, name="bulk_restore_users"),
+    path("permanent-delete-user/<int:deleted_user_id>/", views.permanent_delete_user, name="permanent_delete_user"),
+    path("bulk-permanent-delete-users/", views.bulk_permanent_delete_users, name="bulk_permanent_delete_users"),
+    path("send-whatsapp-welcome/<int:user_id>/", views.send_whatsapp_welcome, name="send_whatsapp_welcome"),
     path("bulk-generate-passwords/", views.bulk_generate_passwords, name="bulk_generate_passwords"),
+    path("recycle-bin/", views.recycle_bin, name="recycle_bin"),
     
-    # Import/export
+    # Export URLs
     path("download-excel/", views.download_excel, name="download_excel"),
     path("download-pdf/", views.download_pdf, name="download_pdf"),
     
-    # API endpoints
-    path("api/search-customer/", api_views.search_customer, name="search_customer"),
-    path("api/test-auth/", views.api_test_auth, name="api_test_auth"),
-    path("api/db-check/", views.api_db_check, name="api_db_check"),
-    path("debug-recycle-bin/", views.debug_recycle_bin, name="debug_recycle_bin"),
-    path("api/fetch-user-details/", views.fetch_user_details, name="fetch_user_details"),
+    # API endpoints for dashboard
+    path("api/dashboard-data/", views.dashboard_data_api, name="dashboard_data_api"),
+    path("api/dashboard-charts/", views.dashboard_charts_api, name="dashboard_charts_api"),
+    
+    # AJAX API endpoints
     path("api/user/<int:user_id>/", views.get_user_details, name="get_user_details"),
-    path("api/deleted-users/", views.api_deleted_users, name="api_deleted_users"),
-    path("api/restore-user/<int:user_id>/", views.api_restore_user, name="api_restore_user"),
-    path("api/permanent-delete-user/<int:user_id>/", views.api_permanent_delete_user, name="api_permanent_delete_user"),
-    path("api/bulk-restore-users/", views.api_bulk_restore_users, name="api_bulk_restore_users"),
-    path("api/bulk-permanent-delete-users/", views.api_bulk_permanent_delete_users, name="api_bulk_permanent_delete_users"),
-
-    # Authentication
-    path("login/", views.custom_login, name="login"),
-    path("logout/", views.custom_logout, name="logout"),
-
-    path('send-whatsapp/<int:user_id>/', views.send_whatsapp_welcome, name='send_whatsapp_welcome'),
+    path("api/search-customer/", api_views.search_customer, name="search_customer"),
+    path("api/search-customers/", api_views.search_customers, name="search_customers"),
+    path("api/get-customer-by-id/", api_views.get_customer_by_id, name="get_customer_by_id"),
 ]

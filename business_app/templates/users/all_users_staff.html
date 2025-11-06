@@ -13,7 +13,7 @@
       <button onclick="window.location.href='{% url 'accounts:add_user' %}'" class="bg-[#50C878] hover:bg-[#3da864] text-white rounded-lg px-4 py-2 transition-colors">
         <i class="fas fa-plus mr-2"></i>
         Add User
-      </button>
+      </button>>
       <input type="text" id="userSearch" placeholder="Search users..."
         class="w-64 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring focus:ring-[#50C878]">
     </div>
@@ -25,7 +25,7 @@
         <tr>
           <th class="px-4 py-2">First Name</th>
           <th class="px-4 py-2">Last Name</th>
-          <th class="px-4 py-2">User ID</th>
+          <th class="px-4 py-2">Customer ID</th>
           <th class="px-4 py-2">Email</th>
           <th class="px-4 py-2">WhatsApp</th>
           <th class="px-4 py-2">Press Name</th>
@@ -37,7 +37,7 @@
         <tr class="hover:bg-gray-50" data-user-id="{{ u.id }}">
           <td class="px-4 py-2 border font-medium">{{ u.first_name|default:"-" }}</td>
           <td class="px-4 py-2 border font-medium">{{ u.last_name|default:"-" }}</td>
-          <td class="px-4 py-2 border">{{ u.username }}</td>
+          <td class="px-4 py-2 border">{{ u|get_profile_field:'customer_id'|default:u.username }}</td>
           <td class="px-4 py-2 border">{{ u.email }}</td>
           <td class="px-4 py-2 border">{{ u|get_profile_field:'whatsapp_number'|default:"-" }}</td>
           <td class="px-4 py-2 border">{{ u|get_profile_field:'press_name'|default:"-" }}</td>
