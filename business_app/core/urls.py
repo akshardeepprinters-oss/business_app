@@ -10,6 +10,8 @@ urlpatterns = [
     # Django Admin
     path("admin/", admin.site.urls),
     path("i18n/", include("django.conf.urls.i18n")),
+    # System health (Redis + DB + Celery + cache via django-health-check)
+    path("health/", include("health_check.urls")),
 ]
 
 urlpatterns += i18n_patterns(

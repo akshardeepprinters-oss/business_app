@@ -1,0 +1,410 @@
+{% extends "dashboards/base_admin.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Database Backup & Restore" %}{% endblock %}
+
+{% block extra_head %}
+<style>
+    .backup-card {
+        transition: transform 0.2s;
+        background: linear-gradient(135deg, #f5f7fa 0%, #e4edf5 100%);
+        border: 1px solid #e1d5e7;
+    }
+    .backup-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    }
+    .file-size {
+        font-size: 0.9em;
+        color: #666;
+    }
+    .backup-actions {
+        opacity: 0;
+        transition: opacity 0.2s;
+    }
+    .backup-card:hover .backup-actions {
+        opacity: 1;
+    }
+    .info-box {
+        background-color: #eff6ff;
+        border-left: 4px solid #3b82f6;
+    }
+    .warning-box {
+        background-color: #fffbeb;
+        border-left: 4px solid #f59e0b;
+    }
+    .danger-box {
+        background-color: #fef2f2;
+        border-left: 4px solid #ef4444;
+    }
+    .success-box {
+        background-color: #ecfdf5;
+        border-left: 4px solid #10b981;
+    }
+    .gradient-button {
+        background: linear-gradient(to right, #9966CC, #7a4cbc);
+        border: none;
+        color: white;
+        padding: 10px 20px;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    .gradient-button:hover {
+        background: linear-gradient(to right, #7a4cbc, #5a3a9c);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 8px rgba(0, 0, 0, 0.15);
+    }
+    .gradient-button:active {
+        transform: translateY(0);
+    }
+    .file-upload-wrapper {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+        border: 2px dashed #9966CC;
+        border-radius: 10px;
+        background-color: #fafafa;
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+    .file-upload-wrapper:hover {
+        border-color: #7a4cbc;
+        background-color: #f0e6f5;
+    }
+    .file-upload-wrapper.active {
+        border-color: #7a4cbc;
+        background-color: #e6d5f0;
+    }
+    .last-backup-info {
+        background: linear-gradient(135deg, #e0f2fe 0%, #dbeafe 100%);
+        border-radius: 10px;
+        padding: 1rem;
+    }
+    .badge-success { background:#dcfce7; color:#166534; }
+    .badge-failed  { background:#fee2e2; color:#991b1b; }
+    .badge-restored{ background:#fef3c7; color:#92400e; }
+    .badge-pre-restore { background:#dbeafe; color:#1e40af; }
+    .badge-scheduled   { background:#ede9fe; color:#5b21b6; }
+    .badge-manual      { background:#f3f4f6; color:#374151; }
+    .badge-command     { background:#e0e7ff; color:#3730a3; }
+    .badge {
+        display:inline-block; padding:2px 8px; border-radius:6px;
+        font-size:11px; font-weight:600; letter-spacing:0.02em;
+    }
+</style>
+{% endblock %}
+
+{% block page_content %}
+<div class="container mx-auto px-4 py-6">
+    <!-- Header -->
+    <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between">
+            <div class="flex items-center mb-4 md:mb-0">
+                <div class="h-12 w-12 bg-purple-100 rounded-full flex items-center justify-center mr-4">
+                    <i class="fas fa-database text-purple-600 text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">{% trans "Database Backup & Restore" %}</h1>
+                    <p class="text-gray-600">{% trans "Create, schedule, upload, and restore database backups" %}</p>
+                </div>
+            </div>
+            <div class="flex space-x-3">
+                <form method="post" action="{% url 'core:create_backup' %}" class="inline">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="gradient-button flex items-center">
+                        <i class="fas fa-plus-circle mr-2"></i>
+                        {% trans "Generate Backup Now" %}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Last successful backup banner -->
+    {% if last_success %}
+    <div class="success-box rounded-lg p-4 mb-6">
+        <div class="flex items-start">
+            <i class="fas fa-check-circle text-green-500 mt-1"></i>
+            <div class="ml-3 flex-1">
+                <h3 class="text-sm font-semibold text-green-900">
+                    {% trans "Last successful backup" %}: {{ last_success.created_at|timesince }} {% trans "ago" %}
+                </h3>
+                <p class="text-sm text-green-800 mt-1">
+                    <code>{{ last_success.filename }}</code> &middot;
+                    {{ last_success.size_bytes|filesizeformat }} &middot;
+                    sha256 <code>{{ last_success.sha256|slice:":12" }}…</code>
+                    {% if last_success.email_sent %}
+                        &middot; <i class="fas fa-envelope"></i> {% trans "emailed" %}
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="danger-box rounded-lg p-4 mb-6">
+        <div class="flex items-start">
+            <i class="fas fa-exclamation-circle text-red-500 mt-1"></i>
+            <div class="ml-3">
+                <h3 class="text-sm font-semibold text-red-900">{% trans "No successful backup recorded yet." %}</h3>
+                <p class="text-sm text-red-800 mt-1">
+                    {% trans "Click 'Generate Backup Now' to create the first one." %}
+                </p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Configuration summary -->
+    <div class="info-box rounded-lg p-4 mb-6">
+        <div class="flex">
+            <div class="flex-shrink-0">
+                <i class="fas fa-info-circle text-blue-500"></i>
+            </div>
+            <div class="ml-3 text-sm text-blue-800">
+                <h3 class="font-medium">{% trans "Backup Configuration" %}</h3>
+                <ul class="mt-2 text-blue-700 space-y-1">
+                    <li>{% trans "Storage directory" %}: <code>{{ backup_dir }}</code></li>
+                    <li>{% trans "Retention" %}: {{ retention_days }} {% trans "days" %}
+                        {% if retention_days == 0 %}({% trans "disabled" %}){% endif %}
+                    </li>
+                    <li>{% trans "Email-on-backup" %}:
+                        {% if email_enabled %}
+                            <span class="badge badge-success">{% trans "enabled" %}</span>
+                            {% trans "to" %} <code>{{ email_recipients|default:"(none configured)" }}</code>
+                        {% else %}
+                            <span class="badge badge-manual">{% trans "disabled" %}</span>
+                        {% endif %}
+                    </li>
+                    <li>{% trans "File format" %}: <code>business_app_backup_YYYY-MM-DD_HH-MM-SS.sql.gz</code></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Warning Box -->
+    <div class="warning-box rounded-lg p-4 mb-6">
+        <div class="flex">
+            <div class="flex-shrink-0">
+                <i class="fas fa-exclamation-triangle text-yellow-500"></i>
+            </div>
+            <div class="ml-3 text-sm text-yellow-800">
+                <h3 class="font-medium">{% trans "Restore behaviour" %}</h3>
+                <p class="mt-1 text-yellow-700">
+                    {% trans "Each restore takes a pre-restore snapshot first. If the restore fails, the snapshot is automatically restored back in. You'll see both rows below after a restore." %}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    {# Messages are rendered by dashboard_base.html — don't duplicate them here. #}
+
+    <!-- Upload Backup Section -->
+    <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+        <h2 class="text-xl font-semibold text-gray-800 mb-4">{% trans "Upload Backup File" %}</h2>
+        <form method="post" action="{% url 'core:upload_backup' %}" enctype="multipart/form-data" class="space-y-4">
+            {% csrf_token %}
+            <div class="file-upload-wrapper" id="fileUploadWrapper">
+                <div class="text-center mb-4">
+                    <i class="fas fa-cloud-upload-alt text-4xl text-purple-500 mb-2"></i>
+                    <h3 class="text-lg font-medium text-gray-700">{% trans "Upload SQL Backup File" %}</h3>
+                    <p class="text-gray-500 text-sm mt-1">{% trans "Drag & drop a .sql or .sql.gz file here, or click to browse" %}</p>
+                    <p class="text-gray-400 text-xs mt-1">{% trans "Maximum file size: 200MB" %}</p>
+                </div>
+                <input type="file" id="backup_file" name="backup_file" accept=".sql,.gz"
+                       class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" required>
+                <div class="text-sm text-gray-500 mt-2" id="fileName">{% trans "No file selected" %}</div>
+            </div>
+            <div class="flex justify-end">
+                <button type="submit" class="gradient-button">
+                    <i class="fas fa-upload mr-2"></i>
+                    {% trans "Upload Backup" %}
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Backup List -->
+    <div class="bg-white rounded-xl shadow-lg p-6">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-xl font-semibold text-gray-800">{% trans "Available Backups" %}</h2>
+            <span class="text-sm text-gray-500">{{ backups|length }} {% trans "backup" %}{{ backups|length|pluralize }}</span>
+        </div>
+
+        {% if backups %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for backup in backups %}
+            <div class="backup-card rounded-lg border border-gray-200 p-4">
+                <div class="flex justify-between items-start mb-3">
+                    <div class="min-w-0">
+                        <h3 class="font-medium text-gray-900 truncate" title="{{ backup.filename }}">{{ backup.filename }}</h3>
+                        <p class="text-sm text-gray-500">{{ backup.created_at|date:"M d, Y H:i" }}</p>
+                    </div>
+                    <span class="file-size bg-gray-200 text-gray-700 text-xs px-2 py-1 rounded">
+                        {{ backup.size_bytes|filesizeformat }}
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap gap-1 mb-3">
+                    {% if backup.status == 'success' %}
+                        <span class="badge badge-success">{% trans "success" %}</span>
+                    {% elif backup.status == 'failed' %}
+                        <span class="badge badge-failed">{% trans "failed" %}</span>
+                    {% elif backup.status == 'restored' %}
+                        <span class="badge badge-restored">{% trans "restored from" %}</span>
+                    {% endif %}
+
+                    {% if backup.trigger == 'scheduled' %}
+                        <span class="badge badge-scheduled">{% trans "scheduled" %}</span>
+                    {% elif backup.trigger == 'pre_restore' %}
+                        <span class="badge badge-pre-restore">{% trans "pre-restore" %}</span>
+                    {% elif backup.trigger == 'command' %}
+                        <span class="badge badge-command">{% trans "CLI" %}</span>
+                    {% else %}
+                        <span class="badge badge-manual">{% trans "manual" %}</span>
+                    {% endif %}
+
+                    {% if backup.email_sent %}
+                        <span class="badge badge-success" title="{{ backup.email_recipients }}">
+                            <i class="fas fa-envelope"></i> {% trans "emailed" %}
+                        </span>
+                    {% endif %}
+                </div>
+
+                {% if backup.error %}
+                <p class="text-xs text-red-600 mb-2 truncate" title="{{ backup.error }}">
+                    <i class="fas fa-exclamation-circle"></i> {{ backup.error|truncatechars:80 }}
+                </p>
+                {% endif %}
+
+                <div class="flex justify-between items-center mt-4">
+                    <div class="backup-actions flex space-x-2">
+                        {% if backup.path %}
+                        <a href="{% url 'core:download_backup' backup.filename %}"
+                           class="text-blue-600 hover:text-blue-800 text-sm flex items-center">
+                            <i class="fas fa-download mr-1"></i> {% trans "Download" %}
+                        </a>
+
+                        <form method="post" action="{% url 'core:restore_backup' %}" class="inline restore-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="backup_filename" value="{{ backup.filename }}">
+                            <input type="hidden" name="confirm" value="yes">
+                            <button type="submit"
+                                    class="text-green-600 hover:text-green-800 text-sm flex items-center">
+                                <i class="fas fa-undo mr-1"></i> {% trans "Restore" %}
+                            </button>
+                        </form>
+
+                        <form method="post" action="{% url 'core:delete_backup' %}" class="inline delete-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="backup_filename" value="{{ backup.filename }}">
+                            <button type="submit"
+                                    class="text-red-600 hover:text-red-800 text-sm flex items-center">
+                                <i class="fas fa-trash mr-1"></i> {% trans "Delete" %}
+                            </button>
+                        </form>
+                        {% else %}
+                        <span class="text-xs text-gray-400">
+                            <i class="fas fa-archive"></i> {% trans "file rotated out" %}
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-12">
+            <i class="fas fa-database text-gray-300 text-5xl mb-4"></i>
+            <h3 class="text-lg font-medium text-gray-900 mb-2">{% trans "No backups available" %}</h3>
+            <p class="text-gray-500">{% trans "Create your first backup using the button above." %}</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    // Translation strings
+    function getTrans(key) {
+        const translations = {
+            'invalid_file': '{% trans "Please select a valid SQL backup file (.sql or .sql.gz)"|escapejs %}',
+            'file_too_large': '{% trans "File size exceeds 200MB limit"|escapejs %}',
+            'no_file_selected': '{% trans "No file selected"|escapejs %}'
+        };
+        return translations[key] || '';
+    }
+
+    function confirmTrans(key) {
+        const messages = {
+            'restore_confirm': '{% trans "Restoring will overwrite all data. A pre-restore snapshot will be taken first; if the restore fails it will be rolled back automatically. Continue?"|escapejs %}',
+            'delete_confirm': '{% trans "Delete this backup? This cannot be undone."|escapejs %}'
+        };
+        return confirm(messages[key] || '');
+    }
+
+    // Wire up confirmation prompts on submit
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.restore-form').forEach(f => {
+            f.addEventListener('submit', e => {
+                if (!confirmTrans('restore_confirm')) e.preventDefault();
+            });
+        });
+        document.querySelectorAll('.delete-form').forEach(f => {
+            f.addEventListener('submit', e => {
+                if (!confirmTrans('delete_confirm')) e.preventDefault();
+            });
+        });
+
+        // File upload drag-and-drop
+        const fileInput = document.getElementById('backup_file');
+        const fileUploadWrapper = document.getElementById('fileUploadWrapper');
+        const fileName = document.getElementById('fileName');
+        const MAX_BYTES = 200 * 1024 * 1024;
+
+        function isAllowed(name) {
+            return name.endsWith('.sql') || name.endsWith('.sql.gz') || name.endsWith('.gz');
+        }
+
+        if (!fileInput) return;
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) { fileName.textContent = getTrans('no_file_selected'); return; }
+            fileName.textContent = file.name;
+            if (!isAllowed(file.name)) {
+                alert(getTrans('invalid_file'));
+                e.target.value = '';
+                fileName.textContent = getTrans('no_file_selected');
+            } else if (file.size > MAX_BYTES) {
+                alert(getTrans('file_too_large'));
+                e.target.value = '';
+                fileName.textContent = getTrans('no_file_selected');
+            }
+        });
+        fileUploadWrapper.addEventListener('dragover',  e => { e.preventDefault(); fileUploadWrapper.classList.add('active'); });
+        fileUploadWrapper.addEventListener('dragleave', e => { e.preventDefault(); fileUploadWrapper.classList.remove('active'); });
+        fileUploadWrapper.addEventListener('drop', function(e) {
+            e.preventDefault();
+            fileUploadWrapper.classList.remove('active');
+            if (!e.dataTransfer.files.length) return;
+            fileInput.files = e.dataTransfer.files;
+            const file = e.dataTransfer.files[0];
+            fileName.textContent = file.name;
+            if (!isAllowed(file.name)) {
+                alert(getTrans('invalid_file'));
+                fileInput.value = '';
+                fileName.textContent = getTrans('no_file_selected');
+            } else if (file.size > MAX_BYTES) {
+                alert(getTrans('file_too_large'));
+                fileInput.value = '';
+                fileName.textContent = getTrans('no_file_selected');
+            }
+        });
+    });
+</script>
+{% endblock %}

@@ -8,6 +8,12 @@ let currentDeleteTarget = null;
 let currentBulkDeleteTargets = [];
 let currentSort = { field: '', direction: 'asc' };
 
+// Get language prefix from meta tag
+function getLanguagePrefix() {
+    const metaTag = document.querySelector('meta[name="language-prefix"]');
+    return metaTag ? metaTag.getAttribute('content') : '';
+}
+
 // Initialize when DOM is loaded
 document.addEventListener('DOMContentLoaded', function() {
     initializeJobLists();
@@ -364,7 +370,7 @@ function submitBulkMarkCompleted() {
         // Create a form dynamically to submit the request
         var form = document.createElement('form');
         form.method = 'POST';
-        form.action = '/jobs/bulk-mark-completed/';
+        form.action = getLanguagePrefix() + '/jobs/bulk-mark-completed/';
         
         // Add CSRF token
         var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
@@ -481,7 +487,7 @@ function performBulkDeleteDirect() {
         return;
     }
 
-    fetch('/jobs/bulk-delete-jobs/', {
+    fetch(getLanguagePrefix() + '/jobs/bulk-delete-jobs/', {
         method: 'POST',
         body: formData,
         headers: {
@@ -623,7 +629,7 @@ function performBulkDelete() {
         console.log(pair[0] + ': ' + pair[1]);
     }
 
-    fetch('/jobs/bulk-delete-jobs/', {
+    fetch(getLanguagePrefix() + '/jobs/bulk-delete-jobs/', {
         method: 'POST',
         body: formData,
         headers: {
@@ -753,7 +759,7 @@ function performDelete(jobId) {
     const formData = new FormData();
     formData.append('csrfmiddlewaretoken', getCsrfToken());
 
-    fetch(`/jobs/delete-job/${jobId}/`, {
+    fetch(getLanguagePrefix() + `/jobs/delete-job/${jobId}/`, {
         method: 'POST',
         body: formData,
         headers: {
@@ -843,7 +849,7 @@ function viewJobDetails(jobId) {
     modal.classList.remove('hidden');
 
     // Fetch job details
-    fetch(`/jobs/job-details/${jobId}/`, {
+    fetch(getLanguagePrefix() + `/jobs/job-details/${jobId}/`, {
         method: 'GET',
         headers: {
             'X-CSRFToken': getCsrfToken(),
@@ -890,7 +896,7 @@ function exportToPDF() {
     }
 
     // Create export URL
-    const exportUrl = `/jobs/export-pdf/?${params.toString()}`;
+    const exportUrl = getLanguagePrefix() + `/jobs/export-pdf/?${params.toString()}`;
 
     // Show loading indicator
     const btn = document.querySelector('button[onclick="exportToPDF()"]');
@@ -954,7 +960,7 @@ function exportToExcel() {
     }
 
     // Create export URL
-    const exportUrl = `/jobs/export-excel/?${params.toString()}`;
+    const exportUrl = getLanguagePrefix() + `/jobs/export-excel/?${params.toString()}`;
 
     // Show loading indicator
     const btn = document.querySelector('button[onclick="exportToExcel()"]');
@@ -1149,7 +1155,7 @@ function togglePaymentStatus(jobId, jobNo, partyName) {
     const formData = new FormData();
     formData.append('csrfmiddlewaretoken', getCsrfToken());
 
-    fetch(`/jobs/toggle-payment-status/${jobId}/`, {
+    fetch(getLanguagePrefix() + `/jobs/toggle-payment-status/${jobId}/`, {
         method: 'POST',
         body: formData,
         headers: {
@@ -1498,7 +1504,7 @@ window.forceEnableBulkDelete = forceEnableBulkDelete;
  */
 function sendWhatsApp(jobId) {
     // Fetch job details from the API
-    fetch(`/jobs/api/job-details/${jobId}/`)
+    fetch(getLanguagePrefix() + `/jobs/api/job-details/${jobId}/`)
         .then(response => response.json())
         .then(data => {
             if (data.success) {
@@ -1546,7 +1552,7 @@ function sendBulkWhatsApp() {
     
     // Fetch details for all selected jobs
     Promise.all(jobIds.map(jobId => 
-        fetch(`/jobs/api/job-details/${jobId}/`)
+        fetch(getLanguagePrefix() + `/jobs/api/job-details/${jobId}/`)
             .then(response => response.json())
     ))
     .then(jobDataArray => {

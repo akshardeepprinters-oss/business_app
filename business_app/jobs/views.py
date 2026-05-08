@@ -1,42 +1,54 @@
+import io
+import json
+import logging
+import re
+from datetime import timedelta
+from decimal import Decimal
+
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect
+from django.core.paginator import Paginator
+from django.db.models import IntegerField, Q, Sum
+from django.db.models.functions import Cast, Substr
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import get_template
 from django.urls import reverse
 from django.utils import timezone
-from django.http import JsonResponse, HttpResponse
-from django.db.models import Q, Sum
-from django.contrib import messages
-from django.shortcuts import get_object_or_404
-from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
-from django.template.loader import get_template
-import json
-import io
+from django.views.decorators.http import require_http_methods
+
+from accounts.models import CustomerProfile
+from core.decorators import admin_required, staff_required
+from core.template_utils import get_template_path
+from management.models import Stock, StockUsage, UsageTemplate
+from payments.models import Payment, PaymentJob
+
+from .forms import JobForm
+from .models import DeletedJob, Job
+
+logger = logging.getLogger(__name__)
 
 
 # PDF and Excel imports with fallback
 try:
     from reportlab.lib import colors
-    from reportlab.lib.pagesizes import letter, A4
-    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.pagesizes import A4, letter
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import inch
+    from reportlab.platypus import (Paragraph, SimpleDocTemplate, Spacer,
+                                    Table, TableStyle)
     REPORTLAB_AVAILABLE = True
 except ImportError:
     REPORTLAB_AVAILABLE = False
 
 try:
     import openpyxl
-    from openpyxl.styles import Font, Alignment, PatternFill
+    from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
     OPENPYXL_AVAILABLE = True
 except ImportError:
     OPENPYXL_AVAILABLE = False
-
-from .models import Job, DeletedJob
-from core.decorators import admin_required, staff_required
-from core.template_utils import get_template_path
-from management.models import Stock, StockUsage
-from payments.models import Payment, PaymentJob
 
 
 @login_required
@@ -45,7 +57,7 @@ def job_entry(request):
     if request.method == "POST":
         try:
             # Debug: Print all POST data
-            print("[ADMIN JOB ENTRY] POST data:", dict(request.POST))
+            logger.debug("[job_entry] POST data: %s", dict(request.POST))
             
             # Extract form data with correct field mappings
             # Use final values from hidden inputs if available, otherwise use regular inputs
@@ -74,7 +86,7 @@ def job_entry(request):
             }
             
             # Debug: Print extracted data
-            print("[ADMIN JOB ENTRY] Extracted job_data:", job_data)
+            logger.debug("[job_entry] Extracted job_data: %s", job_data)
             
             # Validate required fields
             if not job_data.get('job_no', '').strip():
@@ -108,7 +120,6 @@ def job_entry(request):
             customer_id = request.POST.get('customer_id', '').strip()
             if customer_id:
                 try:
-                    from accounts.models import CustomerProfile
                     # If customer_id is just a number, format it as CUSTXXX
                     if customer_id.isdigit():
                         formatted_customer_id = f"CUST{int(customer_id):03d}"
@@ -149,11 +160,11 @@ def job_entry(request):
                                         stock=paper_stock,
                                         quantity_used=job_quantity
                                     )
-                                    print(f"[STOCK] Deducted {job_quantity} {paper_stock.unit} from {paper_stock.name}")
+                                    logger.debug("[stock] Deducted %s %s from %s", job_quantity, paper_stock.unit, paper_stock.name)
                                 else:
-                                    print(f"[STOCK WARNING] Insufficient stock for {paper_stock.name}. Available: {paper_stock.quantity}, Required: {job_quantity}")
+                                    logger.warning("[stock] Insufficient stock for %s. Available: %s, Required: %s", paper_stock.name, paper_stock.quantity, job_quantity)
                         except (ValueError, TypeError):
-                            print(f"[STOCK ERROR] Invalid quantity: {job_data.get('quantity')}")
+                            logger.error("[stock] Invalid quantity: %s", job_data.get('quantity'))
                 
                 # Handle automatic ink and chemical usage based on templates
                 active_templates = UsageTemplate.objects.filter(is_active=True)
@@ -175,16 +186,16 @@ def job_entry(request):
                                 stock=template.stock,
                                 quantity_used=usage
                             )
-                            print(f"[STOCK] Auto-deducted {usage} {template.stock.unit} of {template.stock.name} using template {template.name}")
+                            logger.debug("[stock] Auto-deducted %s %s of %s via template %s", usage, template.stock.unit, template.stock.name, template.name)
                         elif usage > 0:
-                            print(f"[STOCK WARNING] Insufficient {template.stock.name} for template {template.name}. Available: {template.stock.quantity}, Required: {usage}")
+                            logger.warning("[stock] Insufficient %s for template %s. Available: %s, Required: %s", template.stock.name, template.name, template.stock.quantity, usage)
                     except Exception as e:
-                        print(f"[STOCK ERROR] Error processing template {template.name}: {str(e)}")
+                        logger.exception("[stock] Error processing template %s", template.name)
             except Exception as e:
-                print(f"[STOCK ERROR] Error processing stock deduction: {str(e)}")
+                logger.exception("[stock] Error processing stock deduction")
             
             # Debug: Print created job
-            print(f"[ADMIN JOB ENTRY] Created job: ID={job.id}, job_no={job.job_no}, party_name={job.party_name}")
+            logger.info("[job_entry] Created job: ID=%s, job_no=%s, party_name=%s", job.id, job.job_no, job.party_name)
             
             # Automatically create payment if received amount > 0
             # When a new job is created:
@@ -230,7 +241,7 @@ def job_entry(request):
             
         except Exception as e:
             # Handle errors
-            print(f"[ADMIN JOB ENTRY] Error: {str(e)}")
+            logger.exception("[job_entry] Error saving job entry")
             
             # Check if it's an AJAX request
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
@@ -246,18 +257,15 @@ def job_entry(request):
     
     return render(request, "jobs/job_entry_admin.html")
 
-
 @login_required
-@login_required
-@admin_required
-def job_entry(request):
+@staff_required
+def job_entry_staff(request):
     if request.method == "POST":
         try:
             # Debug: Print all POST data
-            print("[ADMIN JOB ENTRY] POST data:", dict(request.POST))
+            logger.debug("[job_entry_staff] POST data: %s", dict(request.POST))
             
             # Extract form data with correct field mappings
-            # Use final values from hidden inputs if available, otherwise use regular inputs
             job_data = {
                 'job_no': request.POST.get('job_no_final', request.POST.get('job_no', '')).strip(),
                 'date': request.POST.get('date_final', request.POST.get('date')),
@@ -281,9 +289,6 @@ def job_entry(request):
                 'payment_type': request.POST.get('payment_type', '').strip(),
                 'narration': request.POST.get('narration', '').strip(),
             }
-            
-            # Debug: Print extracted data
-            print("[ADMIN JOB ENTRY] Extracted job_data:", job_data)
             
             # Validate required fields
             if not job_data.get('job_no', '').strip():
@@ -317,11 +322,13 @@ def job_entry(request):
             customer_id = request.POST.get('customer_id', '').strip()
             if customer_id:
                 try:
-                    from accounts.models import CustomerProfile
-                    customer_profile = CustomerProfile.objects.get(customer_id=customer_id)
+                    if customer_id.isdigit():
+                        formatted_customer_id = f"CUST{int(customer_id):03d}"
+                        customer_profile = CustomerProfile.objects.get(customer_id=formatted_customer_id)
+                    else:
+                        customer_profile = CustomerProfile.objects.get(customer_id=customer_id)
                     job_data['customer'] = customer_profile
                 except CustomerProfile.DoesNotExist:
-                    # If customer not found, we'll link by press name in the model's save method
                     pass
             
             # Create the job entry
@@ -331,7 +338,6 @@ def job_entry(request):
             try:
                 paper_name = job_data.get('paper', '')
                 if paper_name:
-                    # Find matching paper stock
                     paper_stocks = Stock.objects.filter(
                         material_type='paper',
                         name__icontains=paper_name
@@ -342,22 +348,16 @@ def job_entry(request):
                         try:
                             job_quantity = int(job_data.get('quantity', '0'))
                             if job_quantity > 0:
-                                # Deduct from stock
                                 if paper_stock.quantity >= job_quantity:
                                     paper_stock.quantity -= job_quantity
                                     paper_stock.save()
-                                    
-                                    # Record usage
                                     StockUsage.objects.create(
                                         job=job,
                                         stock=paper_stock,
                                         quantity_used=job_quantity
                                     )
-                                    print(f"[STOCK] Deducted {job_quantity} {paper_stock.unit} from {paper_stock.name}")
-                                else:
-                                    print(f"[STOCK WARNING] Insufficient stock for {paper_stock.name}. Available: {paper_stock.quantity}, Required: {job_quantity}")
                         except (ValueError, TypeError):
-                            print(f"[STOCK ERROR] Invalid quantity: {job_data.get('quantity')}")
+                            pass
                 
                 # Handle automatic ink and chemical usage based on templates
                 active_templates = UsageTemplate.objects.filter(is_active=True)
@@ -365,62 +365,43 @@ def job_entry(request):
                     try:
                         job_quantity = job_data.get('quantity', '0')
                         job_size = job_data.get('job_size', '')
-                        
-                        # Calculate usage based on template
                         usage = template.calculate_usage(job_quantity, job_size)
                         
                         if usage > 0 and template.stock.quantity >= usage:
                             template.stock.quantity -= usage
                             template.stock.save()
-                            
-                            # Record usage
                             StockUsage.objects.create(
                                 job=job,
                                 stock=template.stock,
                                 quantity_used=usage
                             )
-                            print(f"[STOCK] Auto-deducted {usage} {template.stock.unit} of {template.stock.name} using template {template.name}")
-                        elif usage > 0:
-                            print(f"[STOCK WARNING] Insufficient {template.stock.name} for template {template.name}. Available: {template.stock.quantity}, Required: {usage}")
-                    except Exception as e:
-                        print(f"[STOCK ERROR] Error processing template {template.name}: {str(e)}")
-            except Exception as e:
-                print(f"[STOCK ERROR] Error processing stock deduction: {str(e)}")
+                    except Exception:
+                        pass
+            except Exception:
+                pass
             
-            # Debug: Print created job
-            print(f"[ADMIN JOB ENTRY] Created job: ID={job.id}, job_no={job.job_no}, party_name={job.party_name}")
-            
-            # Automatically create payment if received amount > 0
-            # When a new job is created:
-            # - If the customer pays the full job amount at entry, automatically create a payment record and mark the job as Paid (Balance = 0).
-            # - If the customer pays a partial amount, record it in the Paid Amount column, and show the remaining amount in the Balance column.
             if job.received > 0:
-                # Create a payment record
                 payment = Payment.objects.create(
-                    user_id=job.party_name,  # Using party_name as user_id for now
+                    user_id=job.party_name,
                     recorded_by=request.user,
                     amount=job.received,
-                    status='approved',  # Auto-approve since it's at job entry
-                    approved_by=request.user
+                    status='approved' if request.user.is_superuser else 'pending',
+                    approved_by=request.user if request.user.is_superuser else None
                 )
                 
-                # Link the payment to this job
                 PaymentJob.objects.create(
                     payment=payment,
                     job=job,
                     amount_applied=job.received
                 )
                 
-                # If fully paid, update job status
                 if job.bal_amt <= 0:
                     job.is_fully_paid = True
                     job.payment_type = 'RECEIVED'
                     job.save()
                 else:
-                    # Update job payment status for partial payments
                     job.update_payment_status()
             
-            # Check if it's an AJAX request
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return JsonResponse({
                     'success': True,
@@ -429,14 +410,10 @@ def job_entry(request):
                     'job_no': job.job_no
                 })
             
-            # Redirect to job lists page for non-AJAX requests
-            return redirect("jobs:job_lists")
+            return redirect("jobs:job_lists_staff")
             
         except Exception as e:
-            # Handle errors
-            print(f"[ADMIN JOB ENTRY] Error: {str(e)}")
-            
-            # Check if it's an AJAX request
+            logger.exception("[job_entry_staff] Error saving job entry")
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return JsonResponse({
                     'success': False,
@@ -444,13 +421,11 @@ def job_entry(request):
                 })
             
             messages.error(request, f"Error saving job entry: {str(e)}")
-            return render(request, "jobs/job_entry_admin.html", {
+            return render(request, "jobs/job_entry_staff.html", {
                 "error": f"Error saving job entry: {str(e)}"
             })
     
-    return render(request, "jobs/job_entry_admin.html")
-
-
+    return render(request, "jobs/job_entry_staff.html")
 @login_required
 @admin_required
 def job_lists(request):
@@ -467,8 +442,8 @@ def job_lists(request):
     sort_direction = request.GET.get('direction', 'desc')  # Default to descending
     
     # Start with all jobs (both pending and approved) for admin
-    jobs = Job.objects.all()
-    print(f"[ADMIN JOB LISTS] Total jobs: {jobs.count()}")
+    jobs = Job.objects.select_related('customer', 'created_by').prefetch_related('stock_usages')
+    logger.debug("[job_lists] Total jobs: %s", jobs.count())
     
     # Apply filters
     if search:
@@ -511,9 +486,7 @@ def job_lists(request):
         # Special handling for job_no to sort numerically
         if sort_field == 'job_no':
             order_by_field = 'job_no_int'
-            jobs = jobs.extra(
-                select={'job_no_int': "CAST(SUBSTRING(job_no, 4) AS UNSIGNED)"},
-            )
+            jobs = jobs.annotate(job_no_int=Cast(Substr('job_no', 4), output_field=IntegerField()))
         else:
             order_by_field = sort_field
             
@@ -525,9 +498,7 @@ def job_lists(request):
         jobs = jobs.order_by(order_by_field, '-date', '-id')
     else:
         # Default sorting by job number descending
-        jobs = jobs.extra(
-            select={'job_no_int': "CAST(SUBSTRING(job_no, 4) AS UNSIGNED)"},
-        ).order_by('-job_no_int', '-date', '-id')
+        jobs = jobs.annotate(job_no_int=Cast(Substr('job_no', 4), output_field=IntegerField())).order_by('-job_no_int', '-date', '-id')
     
     # Get unique values for filter dropdowns
     payment_types = Job.objects.values_list('payment_type', flat=True).distinct().exclude(payment_type='')
@@ -535,9 +506,9 @@ def job_lists(request):
     
     # Debug: Print final job count
     final_jobs = list(jobs)
-    print(f"[ADMIN JOB LISTS] Final jobs count: {len(final_jobs)}")
+    logger.debug("[job_lists] Final jobs count: %s", len(final_jobs))
     if final_jobs:
-        print(f"[ADMIN JOB LISTS] Latest job: {final_jobs[0].job_no} - {final_jobs[0].party_name}")
+        logger.debug("[job_lists] Latest job: %s - %s", final_jobs[0].job_no, final_jobs[0].party_name)
     
     context = {
         'jobs': jobs,
@@ -566,17 +537,15 @@ def job_lists_staff(request):
     sort_direction = request.GET.get('direction', 'desc')  # Default to descending
     
     # Start with all jobs (both pending and approved) for staff
-    jobs = Job.objects.all()
-    print(f"[STAFF JOB LISTS] Total jobs: {jobs.count()}")
+    jobs = Job.objects.select_related('customer', 'created_by').prefetch_related('stock_usages')
+    logger.debug("[job_lists_staff] Total jobs: %s", jobs.count())
     
     # Apply sorting
     if sort_field in ['job_no', 'date', 'party_name', 'job_size', 'paper', 'quantity', 'total', 'received', 'bal_amt', 'payment_type']:
         # Special handling for job_no to sort numerically
         if sort_field == 'job_no':
             order_by_field = 'job_no_int'
-            jobs = jobs.extra(
-                select={'job_no_int': "CAST(SUBSTRING(job_no, 4) AS UNSIGNED)"},
-            )
+            jobs = jobs.annotate(job_no_int=Cast(Substr('job_no', 4), output_field=IntegerField()))
         else:
             order_by_field = sort_field
             
@@ -588,9 +557,7 @@ def job_lists_staff(request):
         jobs = jobs.order_by(order_by_field, '-date', '-id')
     else:
         # Default sorting by job number descending
-        jobs = jobs.extra(
-            select={'job_no_int': "CAST(SUBSTRING(job_no, 4) AS UNSIGNED)"},
-        ).order_by('-job_no_int', '-date', '-id')
+        jobs = jobs.annotate(job_no_int=Cast(Substr('job_no', 4), output_field=IntegerField())).order_by('-job_no_int', '-date', '-id')
     
     # Get unique values for filter dropdowns
     payment_types = Job.objects.values_list('payment_type', flat=True).distinct().exclude(payment_type='')
@@ -598,9 +565,9 @@ def job_lists_staff(request):
     
     # Debug: Print final job count
     final_jobs = list(jobs)
-    print(f"[STAFF JOB LISTS] Final jobs count: {len(final_jobs)}")
+    logger.debug("[job_lists_staff] Final jobs count: %s", len(final_jobs))
     if final_jobs:
-        print(f"[STAFF JOB LISTS] Latest job: {final_jobs[0].job_no} - {final_jobs[0].party_name}")
+        logger.debug("[job_lists_staff] Latest job: %s - %s", final_jobs[0].job_no, final_jobs[0].party_name)
     
     # Staff will only see their submitted jobs (pending + approved)
     # Filter jobs to only show those created by the current staff user
@@ -626,23 +593,22 @@ def job_lists_customer(request):
     
     # Get customer press name from customer profile
     try:
-        from accounts.models import CustomerProfile
         customer_profile = CustomerProfile.objects.get(user=request.user)
         press_name = customer_profile.press_name
     except CustomerProfile.DoesNotExist:
         press_name = request.user.username
     
     # Start with approved jobs for this customer
-    jobs = Job.objects.filter(party_name=press_name, approval_status="Approved")
+    jobs = Job.objects.select_related('customer', 'created_by').prefetch_related('stock_usages').filter(
+        party_name=press_name, approval_status="Approved"
+    )
     
     # Apply sorting
     if sort_field in ['job_no', 'date', 'party_name', 'job_size', 'paper', 'quantity', 'total', 'received', 'bal_amt', 'payment_type']:
         # Special handling for job_no to sort numerically
         if sort_field == 'job_no':
             order_by_field = 'job_no_int'
-            jobs = jobs.extra(
-                select={'job_no_int': "CAST(SUBSTRING(job_no, 4) AS UNSIGNED)"},
-            )
+            jobs = jobs.annotate(job_no_int=Cast(Substr('job_no', 4), output_field=IntegerField()))
         else:
             order_by_field = sort_field
             
@@ -654,9 +620,7 @@ def job_lists_customer(request):
         jobs = jobs.order_by(order_by_field, '-date', '-id')
     else:
         # Default sorting by job number descending
-        jobs = jobs.extra(
-            select={'job_no_int': "CAST(SUBSTRING(job_no, 4) AS UNSIGNED)"},
-        ).order_by('-job_no_int', '-date', '-id')
+        jobs = jobs.annotate(job_no_int=Cast(Substr('job_no', 4), output_field=IntegerField())).order_by('-job_no_int', '-date', '-id')
     
     # Get unique values for filter dropdowns
     payment_types = Job.objects.values_list('payment_type', flat=True).distinct().exclude(payment_type='')
@@ -666,7 +630,6 @@ def job_lists_customer(request):
     total_balance = sum(job.bal_amt for job in jobs)
     
     # Get the most recent payment
-    from payments.models import Payment
     recent_payment = Payment.objects.filter(user_id=customer_profile.customer_id).order_by('-created_at').first()
     recent_payment_amount = recent_payment.amount if recent_payment else 0
     
@@ -788,6 +751,11 @@ def edit_job(request, job_id):
 @admin_required
 def delete_job(request, job_id):
     """Delete a job (move to DeletedJob)"""
+    # Log request details for debugging
+    import logging
+    logger = logging.getLogger(__name__)
+    logger.info(f"Delete job request: job_id={job_id}, method={request.method}")
+    
     job = get_object_or_404(Job, id=job_id)
     
     if request.method == "POST":
@@ -814,6 +782,11 @@ def delete_job(request, job_id):
                 enve_cost=job.enve_cost,
                 received=job.received,
                 bal_amt=job.bal_amt,
+                approval_status=job.approval_status,
+                created_by=job.created_by.username if job.created_by else None,
+                customer=job.customer.customer_id if job.customer else None,
+                is_fully_paid=job.is_fully_paid,
+                job_no=job.job_no,
             )
             
             job_no = job.job_no or f"Job {job.id}"
@@ -829,6 +802,12 @@ def delete_job(request, job_id):
             return redirect("jobs:job_lists")
             
         except Exception as e:
+            # Log the specific error for debugging
+            import logging
+            import traceback
+            logger = logging.getLogger(__name__)
+            logger.error(f"Error deleting job {job_id}: {str(e)}", exc_info=True)
+            
             error_msg = f"Error deleting job: {str(e)}"
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return JsonResponse({
@@ -847,6 +826,14 @@ def delete_job(request, job_id):
 def bulk_delete_jobs(request):
     """Delete multiple jobs at once"""
     try:
+        # Log request details for debugging
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"Bulk delete request: method={request.method}, content_type={request.content_type}")
+        logger.info(f"POST data keys: {list(request.POST.keys())}")
+        logger.info(f"POST data: {dict(request.POST)}")
+        logger.info(f"FILES data: {dict(request.FILES)}")
+        
         # Check if user is admin or staff
         from core.template_utils import is_admin, is_staff_user
         if not (is_admin(request.user) or is_staff_user(request.user)):
@@ -860,72 +847,115 @@ def bulk_delete_jobs(request):
             return redirect('accounts:login')
             
         if request.method == "POST":
+            # Try different ways to get job_ids
             job_ids = request.POST.getlist('job_ids')
+            logger.info(f"Job IDs from POST.getlist: {job_ids}")
+            
+            # Also try getting from POST directly
+            if not job_ids:
+                job_ids_str = request.POST.get('job_ids')
+                if job_ids_str:
+                    job_ids = [job_ids_str]
+                    logger.info(f"Job IDs from POST.get: {job_ids}")
+            
             if job_ids:
-                deleted_count = 0
-                failed_count = 0
-                failed_jobs = []
-                
+                # Convert to integers and filter out invalid ones
+                valid_job_ids = []
                 for job_id in job_ids:
                     try:
-                        job = Job.objects.get(id=job_id)
-                        # Create a backup in DeletedJob
-                        DeletedJob.objects.create(
-                            date=job.date,
-                            party_name=job.party_name,
-                            job_size=job.job_size,
-                            paper=job.paper,
-                            quantity=job.quantity,
-                            total=job.total,
-                            payment_type=job.payment_type,
-                            job_details=job.job_details,
-                            ctp=job.ctp,
-                            paper_by=job.paper_by,
-                            narration=job.narration,
-                            lami_size=job.lami_size,
-                            enve_size=job.enve_size,
-                            ctp_no=job.ctp_no,
-                            cost=job.cost,
-                            paper_cost=job.paper_cost,
-                            lami_cost=job.lami_cost,
-                            enve_cost=job.enve_cost,
-                            received=job.received,
-                            bal_amt=job.bal_amt,
-                        )
-                        job.delete()
-                        deleted_count += 1
-                    except Job.DoesNotExist:
-                        failed_count += 1
-                        failed_jobs.append(f"Job ID {job_id} not found")
-                    except Exception as e:
-                        failed_count += 1
-                        failed_jobs.append(f"Job ID {job_id}: {str(e)}")
+                        if isinstance(job_id, str) and job_id.isdigit():
+                            valid_job_ids.append(int(job_id))
+                        elif isinstance(job_id, int):
+                            valid_job_ids.append(job_id)
+                    except (ValueError, TypeError) as e:
+                        logger.error(f"Invalid job ID: {job_id}, error: {e}")
                 
-                # Prepare response message
-                if deleted_count > 0 and failed_count == 0:
-                    message = f"Successfully moved {deleted_count} job{'s' if deleted_count != 1 else ''} to the recycle bin."
-                elif deleted_count > 0 and failed_count > 0:
-                    message = f"Moved {deleted_count} job{'s' if deleted_count != 1 else ''} to the recycle bin. Failed to delete {failed_count} job{'s' if failed_count != 1 else ''}."
+                logger.info(f"Valid job IDs: {valid_job_ids}")
+                
+                if valid_job_ids:
+                    deleted_count = 0
+                    failed_count = 0
+                    failed_jobs = []
+                    
+                    for job_id in valid_job_ids:
+                        try:
+                            job = Job.objects.get(id=job_id)
+                            # Create a backup in DeletedJob
+                            deleted_job = DeletedJob.objects.create(
+                                date=job.date,
+                                party_name=job.party_name,
+                                job_size=job.job_size,
+                                paper=job.paper,
+                                quantity=job.quantity,
+                                total=job.total,
+                                payment_type=job.payment_type,
+                                job_details=job.job_details,
+                                ctp=job.ctp,
+                                paper_by=job.paper_by,
+                                narration=job.narration,
+                                lami_size=job.lami_size,
+                                enve_size=job.enve_size,
+                                ctp_no=job.ctp_no,
+                                cost=job.cost,
+                                paper_cost=job.paper_cost,
+                                lami_cost=job.lami_cost,
+                                enve_cost=job.enve_cost,
+                                received=job.received,
+                                bal_amt=job.bal_amt,
+                                approval_status=job.approval_status,
+                                created_by=job.created_by.username if job.created_by else None,
+                                customer=job.customer.customer_id if job.customer else None,
+                                is_fully_paid=job.is_fully_paid,
+                                job_no=job.job_no,
+                            )
+                            job.delete()
+                            deleted_count += 1
+                        except Job.DoesNotExist:
+                            failed_count += 1
+                            failed_jobs.append(f"Job ID {job_id} not found")
+                        except Exception as e:
+                            failed_count += 1
+                            failed_jobs.append(f"Job ID {job_id}: {str(e)}")
+                            # Log the specific error for debugging
+                            import logging
+                            logger = logging.getLogger(__name__)
+                            logger.error(f"Error deleting job {job_id}: {str(e)}", exc_info=True)
+                    
+                    # Prepare response message
+                    if deleted_count > 0 and failed_count == 0:
+                        message = f"Successfully moved {deleted_count} job{'s' if deleted_count != 1 else ''} to the recycle bin."
+                    elif deleted_count > 0 and failed_count > 0:
+                        message = f"Moved {deleted_count} job{'s' if deleted_count != 1 else ''} to the recycle bin. Failed to delete {failed_count} job{'s' if failed_count != 1 else ''}."
+                    else:
+                        message = f"Failed to delete {failed_count} job{'s' if failed_count != 1 else ''}."
+                    
+                    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                        return JsonResponse({
+                            'success': deleted_count > 0,
+                            'message': message,
+                            'details': {
+                                'deleted_count': deleted_count,
+                                'failed_count': failed_count,
+                                'failed_jobs': failed_jobs
+                            }
+                        })
+                    
+                    if deleted_count > 0:
+                        messages.success(request, message)
+                    else:
+                        messages.error(request, message)
                 else:
-                    message = f"Failed to delete {failed_count} job{'s' if failed_count != 1 else ''}."
-                
-                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-                    return JsonResponse({
-                        'success': deleted_count > 0,
-                        'message': message,
-                        'details': {
-                            'deleted_count': deleted_count,
-                            'failed_count': failed_count,
-                            'failed_jobs': failed_jobs
-                        }
-                    })
-                
-                if deleted_count > 0:
-                    messages.success(request, message)
-                else:
-                    messages.error(request, message)
+                    error_msg = "No valid job IDs provided for deletion."
+                    logger.error(error_msg)
+                    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                        return JsonResponse({
+                            'success': False,
+                            'message': error_msg
+                        })
+                    messages.error(request, error_msg)
             else:
                 error_msg = "No jobs were selected for deletion."
+                logger.error(f"{error_msg} POST data: {dict(request.POST)}")
                 if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                     return JsonResponse({
                         'success': False,
@@ -938,7 +968,7 @@ def bulk_delete_jobs(request):
         # Handle any unexpected errors
         import traceback
         error_msg = f"An unexpected error occurred: {str(e)}"
-        print(f"Unexpected error in bulk_delete_jobs: {traceback.format_exc()}")  # Log the full traceback
+        logger.exception("[bulk_delete_jobs] Unexpected error")
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return JsonResponse({
                 'success': False,
@@ -1085,7 +1115,6 @@ def recycle_bin(request):
     deleted_jobs = DeletedJob.objects.all().order_by('-deleted_at')
     # Calculate recent deleted jobs (last 7 days)
     from django.utils import timezone
-    from datetime import timedelta
     seven_days_ago = timezone.now() - timedelta(days=7)
     recent_deleted = DeletedJob.objects.filter(deleted_at__gte=seven_days_ago).count()
     
@@ -1122,7 +1151,7 @@ def restore_job(request, deleted_job_id):
             
             # Create a new job from the deleted job data
             restored_job = Job.objects.create(
-                job_no=f"JOB{next_number:03d}",
+                job_no=deleted_job.job_no or f"JOB{next_number:03d}",
                 date=deleted_job.date,
                 party_name=deleted_job.party_name,
                 job_size=deleted_job.job_size,
@@ -1143,7 +1172,18 @@ def restore_job(request, deleted_job_id):
                 enve_cost=deleted_job.enve_cost,
                 received=deleted_job.received,
                 bal_amt=deleted_job.bal_amt,
+                approval_status=deleted_job.approval_status,
+                is_fully_paid=deleted_job.is_fully_paid,
             )
+            
+            # Restore customer relationship if it existed
+            if deleted_job.customer:
+                try:
+                    customer_profile = CustomerProfile.objects.get(customer_id=deleted_job.customer)
+                    restored_job.customer = customer_profile
+                    restored_job.save()
+                except CustomerProfile.DoesNotExist:
+                    pass  # Customer no longer exists, leave as None
             
             # Delete from recycle bin
             deleted_job.delete()
@@ -1206,7 +1246,7 @@ def bulk_restore_jobs(request):
         job_ids = request.POST.getlist('job_ids')
         
         # Debug logging
-        print(f"Received job_ids for restoration: {job_ids}")
+        logger.debug("[bulk_restore_jobs] Received job_ids: %s", job_ids)
         
         if job_ids:
             restored_count = 0
@@ -1229,8 +1269,8 @@ def bulk_restore_jobs(request):
                         next_number = 1
                     
                     # Create restored job
-                    Job.objects.create(
-                        job_no=f"JOB{next_number + restored_count:03d}",
+                    restored_job = Job.objects.create(
+                        job_no=deleted_job.job_no or f"JOB{next_number + restored_count:03d}",
                         date=deleted_job.date,
                         party_name=deleted_job.party_name,
                         job_size=deleted_job.job_size,
@@ -1251,7 +1291,18 @@ def bulk_restore_jobs(request):
                         enve_cost=deleted_job.enve_cost,
                         received=deleted_job.received,
                         bal_amt=deleted_job.bal_amt,
+                        approval_status=deleted_job.approval_status,
+                        is_fully_paid=deleted_job.is_fully_paid,
                     )
+                    
+                    # Restore customer relationship if it existed
+                    if deleted_job.customer:
+                        try:
+                            customer_profile = CustomerProfile.objects.get(customer_id=deleted_job.customer)
+                            restored_job.customer = customer_profile
+                            restored_job.save()
+                        except CustomerProfile.DoesNotExist:
+                            pass  # Customer no longer exists, leave as None
                     
                     deleted_job.delete()
                     restored_count += 1
@@ -1287,7 +1338,7 @@ def bulk_permanent_delete_jobs(request):
         job_ids = request.POST.getlist('job_ids')
         
         # Debug logging
-        print(f"Received job_ids for permanent deletion: {job_ids}")
+        logger.debug("[bulk_permanent_delete_jobs] Received job_ids: %s", job_ids)
         
         if job_ids:
             deleted_count = 0
@@ -1376,9 +1427,7 @@ def export_pdf(request):
                 jobs = jobs.filter(bal_amt__lte=0)
         
         # Sequential sorting
-        jobs = jobs.extra(
-            select={'job_no_int': "CAST(SUBSTRING(job_no, 4) AS UNSIGNED)"},
-        ).order_by('job_no_int', '-date', '-id')
+        jobs = jobs.annotate(job_no_int=Cast(Substr('job_no', 4), output_field=IntegerField())).order_by('job_no_int', '-date', '-id')
         
         # Create PDF
         buffer = io.BytesIO()
@@ -1519,9 +1568,7 @@ def export_excel(request):
                 jobs = jobs.filter(bal_amt__lte=0)
         
         # Sequential sorting
-        jobs = jobs.extra(
-            select={'job_no_int': "CAST(SUBSTRING(job_no, 4) AS UNSIGNED)"},
-        ).order_by('job_no_int', '-date', '-id')
+        jobs = jobs.annotate(job_no_int=Cast(Substr('job_no', 4), output_field=IntegerField())).order_by('job_no_int', '-date', '-id')
         
         # Create Excel workbook
         wb = openpyxl.Workbook()

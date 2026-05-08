@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "dashboards/base_admin.html" %}
 {% load custom_filters %}
 {% load static %}
 
@@ -134,10 +134,10 @@
                     class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Select
                     All</button>
                 <button id="deselectAllBtn"
-                    class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Deselect
+                    class="text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 focus:ring-4 focus:outline-none focus:ring-gray-200 shadow-sm font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Deselect
                     All</button>
                 <button id="bulkGeneratePasswordsBtn"
-                    class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 shadow-lg shadow-green-500/50 dark:shadow-lg dark:shadow-green-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Generate
+                    class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Generate
                     Passwords(<span id="selectedCountPasswords">0</span>)</button>
                 <button id="bulkDeleteBtn"
                     class="text-white bg-gradient-to-r from-red-400 via-red-500 to-red-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-red-300 dark:focus:ring-red-800 shadow-lg shadow-red-500/50 dark:shadow-lg dark:shadow-red-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">Delete(<span
@@ -234,7 +234,7 @@
                     </p>
                     <div class="flex space-x-4">
                         <button type="button" onclick="closeDeleteUserModal()"
-                            class="flex-1 text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                            class="flex-1 text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 focus:ring-4 focus:outline-none focus:ring-gray-200 shadow-sm font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
                             Cancel
                         </button>
                         <form id="deleteUserForm" method="post" action="{% url 'accounts:delete_user' user_id=0 %}"
@@ -328,7 +328,7 @@
 
                 <div class="flex justify-end space-x-3 pt-4">
                     <button type="button" onclick="closeAddUserModal()"
-                        class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        class="text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 focus:ring-4 focus:outline-none focus:ring-gray-200 shadow-sm font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
                         Cancel
                     </button>
                     <button type="submit"
@@ -411,7 +411,7 @@
 
                 <div class="flex justify-end space-x-3 pt-4">
                     <button type="button" onclick="closeEditUserModal()"
-                        class="text-gray-900 bg-gradient-to-r from-lime-200 via-lime-400 to-lime-500 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-lime-300 dark:focus:ring-lime-800 shadow-lg shadow-lime-500/50 dark:shadow-lg dark:shadow-lime-800/80 font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
+                        class="text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 focus:ring-4 focus:outline-none focus:ring-gray-200 shadow-sm font-medium rounded-lg text-sm px-5 py-2.5 text-center me-2 mb-2">
                         Cancel
                     </button>
                     <button type="submit"

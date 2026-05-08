@@ -1,35 +1,139 @@
 # accounts/views.py
-import openpyxl
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth import authenticate, login, logout
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required, user_passes_test
-from django.http import HttpResponse, JsonResponse
-from django.utils import timezone
-from datetime import timedelta
-from django.contrib.sites.models import Site
-from urllib.parse import quote
-from .forms import UserCreateForm, UserEditForm, generate_password
-from .models import User, DeletedUser, Profile, CustomerProfile
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
-from reportlab.lib.pagesizes import letter
-from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet
-from django.contrib.auth import get_user_model
 import json
+import logging
+from datetime import date, datetime, timedelta
+from urllib.parse import quote
+
+import openpyxl
+from django.contrib import messages
+from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import Group
-from core.template_utils import get_template_path, is_admin, is_staff_user, is_customer
+from django.contrib.sites.models import Site
+from django.db.models import Count, Sum
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+from django_ratelimit.decorators import ratelimit
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
+
 from core.decorators import admin_required
+from core.template_utils import get_template_path, is_admin, is_customer, is_staff_user
 from jobs.models import Job
 from payments.models import Payment
 
+from .forms import UserCreateForm, UserEditForm, generate_password
+from .models import CustomerProfile, DeletedUser, Profile, User
+
+logger = logging.getLogger(__name__)
+
 User = get_user_model()
 
-# Utility Functions
-def is_staff_user(user):
-    """Check if user is in Staff group (non-superuser staff)"""
-    return user.groups.filter(name="Staff").exists()
 
+# ---------------------------------------------------------------------------
+# Restore helpers
+# ---------------------------------------------------------------------------
+def _populate_customer_profile(profile, deleted_user):
+    """Copy customer-specific fields from a DeletedUser onto a CustomerProfile."""
+    if deleted_user.customer_id:
+        profile.customer_id = deleted_user.customer_id
+    if deleted_user.customer_type:
+        profile.customer_type = deleted_user.customer_type
+    if deleted_user.whatsapp_number:
+        profile.whatsapp_number = deleted_user.whatsapp_number
+    if deleted_user.press_name:
+        profile.press_name = deleted_user.press_name
+    if deleted_user.raw_password:
+        profile.raw_password = deleted_user.raw_password
+    profile.save()
+
+
+def _populate_staff_profile(profile, deleted_user):
+    """Copy staff/admin-specific fields from a DeletedUser onto a Profile."""
+    if deleted_user.whatsapp_number:
+        profile.whatsapp_number = deleted_user.whatsapp_number
+    if deleted_user.press_name:
+        profile.press_name = deleted_user.press_name
+    if deleted_user.staff_type:
+        profile.staff_type = deleted_user.staff_type
+    if deleted_user.raw_password:
+        profile.raw_password = deleted_user.raw_password
+    profile.save()
+
+
+def _restore_deleted_user(deleted_user):
+    """Restore a soft-deleted user to an active state.
+
+    Returns ``(user, created)`` where ``created`` is True when the original
+    User row was missing and we had to recreate it. Raises ``ValueError`` if
+    the username collides with an existing active user — callers translate
+    this into the appropriate UI/JSON message.
+
+    This consolidates the four near-identical restore flows that previously
+    lived inline in restore_user, bulk_restore_users, api_restore_user, and
+    api_bulk_restore_users.
+    """
+    try:
+        user = User.objects.get(id=deleted_user.original_id)
+        # Original row still exists — un-soft-delete and refresh fields.
+        user.is_deleted = False
+        user.deleted_at = None
+        user.first_name = deleted_user.first_name
+        user.last_name = deleted_user.last_name
+        user.email = deleted_user.email
+        user.save()
+
+        if deleted_user.role == 'Customer':
+            profile, _ = CustomerProfile.objects.get_or_create(user=user)
+            _populate_customer_profile(profile, deleted_user)
+        else:
+            profile, _ = Profile.objects.get_or_create(user=user)
+            _populate_staff_profile(profile, deleted_user)
+        return user, False
+
+    except User.DoesNotExist:
+        if User.objects.filter(username=deleted_user.username).exists():
+            raise ValueError(
+                f"Username {deleted_user.username} already exists. Cannot restore."
+            )
+
+        user = User.objects.create_user(
+            username=deleted_user.username,
+            email=deleted_user.email,
+            first_name=deleted_user.first_name,
+            last_name=deleted_user.last_name,
+            password=deleted_user.raw_password or 'defaultpassword123',
+        )
+
+        if deleted_user.role in ('Customer', 'Staff', 'Admin'):
+            group, _ = Group.objects.get_or_create(name=deleted_user.role)
+            user.groups.add(group)
+
+        if deleted_user.role == 'Customer':
+            CustomerProfile.objects.create(
+                user=user,
+                customer_id=deleted_user.customer_id,
+                customer_type=deleted_user.customer_type,
+                whatsapp_number=deleted_user.whatsapp_number,
+                press_name=deleted_user.press_name,
+                raw_password=deleted_user.raw_password,
+            )
+        else:
+            Profile.objects.create(
+                user=user,
+                raw_password=deleted_user.raw_password,
+                whatsapp_number=deleted_user.whatsapp_number,
+                press_name=deleted_user.press_name,
+                staff_type=deleted_user.staff_type,
+            )
+        return user, True
+
+
+# Utility Functions
 def get_user_profile_data(user):
     """Get profile data from either account_profile or customer_profile"""
     if hasattr(user, 'account_profile') and user.account_profile:
@@ -49,15 +153,19 @@ def get_user_profile_data(user):
     return {}
 
 # Authentication Views
+@ratelimit(key='ip', rate='5/m', method='POST', block=True)
 def custom_login(request):
-    """Handle custom login with automatic role detection"""
+    """Handle custom login with automatic role detection.
+
+    Rate-limited to 5 POSTs/minute per IP to deter brute-force attacks.
+    Failed-attempt detection uses django-ratelimit's IP-keyed bucket.
+    """
     if request.method == "POST":
         email = request.POST.get("email")
         password = request.POST.get("password")
         remember_me = request.POST.get("remember")  # Get the value of the 'remember' checkbox
 
         # Authenticate using email instead of username
-        from django.contrib.auth import authenticate
         user = authenticate(request, username=email, password=password)
         if user is not None:
             # Automatically detect user role
@@ -109,9 +217,6 @@ def custom_logout(request):
 @login_required
 def dashboard_home(request):
     """Dashboard homepage - show data based on selected date range or monthly data"""
-    from django.db.models import Sum, Count
-    from django.utils.dateparse import parse_date
-    from datetime import datetime
     
     current_date = timezone.now()
     current_time = timezone.now()
@@ -238,8 +343,6 @@ def dashboard_home(request):
 @login_required
 def staff_dashboard(request):
     """Render staff dashboard with enhanced context data - show data based on selected date range or monthly data"""
-    from django.db.models import Sum, Count
-    from django.utils.dateparse import parse_date
     
     current_date = timezone.now()
     current_time = timezone.now()
@@ -266,70 +369,75 @@ def staff_dashboard(request):
         start_date = None
         end_date = None
     
-    # If no date range provided, default to current month
     if not start_date or not end_date:
-        # Calculate job statistics - ALWAYS SHOW MONTHLY DATA
-        # Get first day of current month
         start_date = today.replace(day=1)
-        # Get first day of next month
         if today.month == 12:
             end_date_plus_one = today.replace(year=today.year + 1, month=1, day=1)
         else:
             end_date_plus_one = today.replace(month=today.month + 1, day=1)
+        end_date = end_date_plus_one  # for context passing
     else:
-        # Add one day to end_date to include jobs on that day
         end_date_plus_one = end_date + timedelta(days=1)
     
-    # Calculate job statistics for the selected date range
     total_jobs = Job.objects.filter(
         date__gte=start_date,
         date__lt=end_date_plus_one
     ).count()
     
-    # Calculate today's jobs (always based on actual today)
     today_jobs = Job.objects.filter(date=today).count()
     
-    # Calculate completed jobs for the date range (where balance is 0)
     completed_jobs = Job.objects.filter(
         date__gte=start_date,
         date__lt=end_date_plus_one,
         bal_amt=0
     ).count()
     
-    # Calculate pending jobs for the date range (where balance > 0)
     pending_jobs = Job.objects.filter(
         date__gte=start_date,
         date__lt=end_date_plus_one,
         bal_amt__gt=0
     ).count()
     
-    # Calculate revenue statistics for the date range
     current_month_revenue = Job.objects.filter(
         date__gte=start_date,
         date__lt=end_date_plus_one
     ).aggregate(total=Sum('total'))['total'] or 0
     
-    # Today's revenue from jobs with payments received today
     today_revenue = Job.objects.filter(
         date=today
     ).aggregate(total=Sum('total'))['total'] or 0
     
-    # Get recent jobs for the date range (last 5)
     recent_jobs = Job.objects.filter(
         date__gte=start_date,
         date__lt=end_date_plus_one
     ).order_by('-date')[:5]
     
-    # Get pending payments for staff dashboard
     pending_payments = []
     if request.user.groups.filter(name="Staff").exists():
-        pending_payments = Payment.objects.filter(status='pending').select_related('recorded_by').order_by('-created_at')[:5]
-    
-    
+        pending_payments = Payment.objects.filter(
+            status='pending'
+        ).select_related('recorded_by').order_by('-created_at')[:5]
+
+    context = {
+        "current_date": current_date,
+        "current_time": current_time,
+        "total_jobs": total_jobs,
+        "today_jobs": today_jobs,
+        "completed_jobs": completed_jobs,
+        "pending_jobs": pending_jobs,
+        "today_revenue": today_revenue,
+        "current_month_revenue": current_month_revenue,
+        "recent_jobs": recent_jobs,
+        "pending_payments": pending_payments,
+        "start_date": start_date,
+        "end_date": end_date,
+    }
+    return render(request, "dashboards/dashboard_home_staff.html", context)
+
+
+
 def dashboard_data_api(request):
     """API endpoint to get dashboard data for auto-refresh"""
-    from django.db.models import Sum
-    from datetime import date
     
     if not request.user.is_authenticated or not request.user.is_superuser:
         return JsonResponse({'error': 'Unauthorized'}, status=401)
@@ -337,8 +445,6 @@ def dashboard_data_api(request):
     today = date.today()
     
     # Import models inside function to avoid linter issues
-    from jobs.models import Job
-    from payments.models import Payment
     
     # Calculate today's jobs
     today_jobs = Job.objects.filter(date=today).count()
@@ -372,8 +478,6 @@ def dashboard_data_api(request):
 
 def dashboard_charts_api(request):
     """API endpoint to get chart data for the dashboard"""
-    from django.db.models import Sum
-    from datetime import date
     import calendar
     
     if not request.user.is_authenticated or not request.user.is_superuser:
@@ -382,7 +486,6 @@ def dashboard_charts_api(request):
     today = date.today()
     
     # Import models inside function to avoid linter issues
-    from jobs.models import Job
     
     # Monthly revenue trend (last 6 months)
     revenue_labels = []
@@ -443,24 +546,6 @@ def dashboard_charts_api(request):
         }
     })
 
-    
-    context = {
-        "current_date": current_date,
-        "current_time": current_time,
-        "total_jobs": total_jobs,
-        "today_jobs": today_jobs,
-        "completed_jobs": completed_jobs,
-        "pending_jobs": pending_jobs,
-        "today_revenue": today_revenue,
-        "current_month_revenue": current_month_revenue,
-        "recent_jobs": recent_jobs,
-        "pending_payments": pending_payments,
-        "start_date": start_date,
-        "end_date": end_date,
-    }
-    # Staff dashboard should always use the staff-specific template
-    return render(request, "dashboards/dashboard_home_staff.html", context)
-
 
 @login_required
 def customer_dashboard(request):
@@ -474,7 +559,6 @@ def customer_dashboard(request):
 @login_required
 def job_entries(request):
     """Display job entries for the current user"""
-    from jobs.models import Job
     
     # Customers should be redirected to job lists instead
     if not (request.user.is_superuser or request.user.groups.filter(name="Staff").exists()):
@@ -1064,8 +1148,6 @@ def bulk_generate_passwords(request):
 
 @login_required
 @user_passes_test(is_admin)
-@login_required
-@user_passes_test(is_admin)
 def bulk_restore_users(request):
     """Bulk restore multiple users from recycle bin"""
     if request.method == 'POST':
@@ -1080,91 +1162,17 @@ def bulk_restore_users(request):
         for deleted_id in user_ids:
             try:
                 deleted_user = DeletedUser.objects.get(id=deleted_id)
-                
-                # Try to find the original user first
-                original_user_exists = False
-                try:
-                    user = User.objects.get(id=deleted_user.original_id)
-                    original_user_exists = True
-                    
-                    # Restore the original user
-                    user.is_deleted = False
-                    user.deleted_at = None
-                    user.save()
-                    
-                    # Restore profile data if needed
-                    if deleted_user.role == 'Customer':
-                        profile, created = CustomerProfile.objects.get_or_create(user=user)
-                        if deleted_user.customer_id:
-                            profile.customer_id = deleted_user.customer_id
-                        if deleted_user.whatsapp_number:
-                            profile.whatsapp_number = deleted_user.whatsapp_number
-                        if deleted_user.press_name:
-                            profile.press_name = deleted_user.press_name
-                        if deleted_user.customer_type:
-                            profile.customer_type = deleted_user.customer_type
-                        if deleted_user.raw_password:
-                            profile.raw_password = deleted_user.raw_password
-                        profile.save()
-                    else:  # Staff or Admin
-                        profile, created = Profile.objects.get_or_create(user=user)
-                        if deleted_user.whatsapp_number:
-                            profile.whatsapp_number = deleted_user.whatsapp_number
-                        if deleted_user.press_name:
-                            profile.press_name = deleted_user.press_name
-                        if deleted_user.staff_type:
-                            profile.staff_type = deleted_user.staff_type
-                        if deleted_user.raw_password:
-                            profile.raw_password = deleted_user.raw_password
-                        profile.save()
-                    
-                except User.DoesNotExist:
-                    # Original user doesn't exist, create a new one
-                    original_user_exists = False
-                    
-                if not original_user_exists:
-                    # Create new user from deleted user data
-                    
-                    user = User.objects.create_user(
-                        username=deleted_user.username,
-                        email=deleted_user.email,
-                        first_name=deleted_user.first_name,
-                        last_name=deleted_user.last_name,
-                        password=deleted_user.raw_password or 'defaultpassword123'
-                    )
-                    
-                    # Assign role
-                    if deleted_user.role in ['Customer', 'Staff', 'Admin']:
-                        group, created = Group.objects.get_or_create(name=deleted_user.role)
-                        user.groups.add(group)
-                    
-                    # Create profile based on role
-                    if deleted_user.role == 'Customer':
-                        CustomerProfile.objects.create(
-                            user=user,
-                            customer_id=deleted_user.customer_id,
-                            customer_type=deleted_user.customer_type,
-                            whatsapp_number=deleted_user.whatsapp_number,
-                            press_name=deleted_user.press_name,
-                            raw_password=deleted_user.raw_password
-                        )
-                    else:  # Staff or Admin - use Profile model
-                        Profile.objects.create(
-                            user=user,
-                            raw_password=deleted_user.raw_password,
-                            whatsapp_number=deleted_user.whatsapp_number,
-                            press_name=deleted_user.press_name,
-                            staff_type=deleted_user.staff_type
-                        )
-                
-                # Delete from recycle bin
+                _restore_deleted_user(deleted_user)
                 deleted_user.delete()
                 restored_count += 1
-                
             except DeletedUser.DoesNotExist:
                 errors.append(f'Deleted user ID {deleted_id} not found')
                 continue
+            except ValueError as e:
+                errors.append(str(e))
+                continue
             except Exception as e:
+                logger.exception('Error restoring user ID %s', deleted_id)
                 errors.append(f'Error restoring user ID {deleted_id}: {str(e)}')
                 continue
         
@@ -1337,75 +1345,20 @@ def restore_user(request, deleted_user_id):
     deleted_user = get_object_or_404(DeletedUser, id=deleted_user_id)
 
     if request.method == 'POST':
-        # Try to find the original user record first
-        original_user_exists = False
-        user = None
-        
         try:
-            user = User.objects.get(id=deleted_user.original_id)
-            original_user_exists = True
-            
-            # Restore the original user
-            user.is_deleted = False
-            user.deleted_at = None
-            user.save()
-            
-            # Update user data from deleted user if needed
-            user.first_name = deleted_user.first_name
-            user.last_name = deleted_user.last_name
-            user.email = deleted_user.email
-            user.save()
-            
-            messages.success(request, f"User {user.username} restored successfully")
-            
-        except User.DoesNotExist:
-            # Original user doesn't exist, create a new one
-            original_user_exists = False
-            
-            # Check if username already exists (to avoid duplicates)
-            if User.objects.filter(username=deleted_user.username).exists():
-                messages.error(request, f"Username {deleted_user.username} already exists. Cannot restore.")
-                deleted_user.delete()  # Still remove from recycle bin
-                return redirect('accounts:all_users')
-            
-            try:
-                user = User.objects.create_user(
-                    username=deleted_user.username,
-                    email=deleted_user.email,
-                    first_name=deleted_user.first_name,
-                    last_name=deleted_user.last_name,
-                    password=deleted_user.raw_password or 'defaultpassword123'
-                )
-                
-                # Assign role
-                if deleted_user.role in ['Customer', 'Staff', 'Admin']:
-                    group, created = Group.objects.get_or_create(name=deleted_user.role)
-                    user.groups.add(group)
-                
-                # Create profile based on role
-                if deleted_user.role == 'Customer':
-                    CustomerProfile.objects.create(
-                        user=user,
-                        customer_id=deleted_user.customer_id,
-                        customer_type=deleted_user.customer_type,
-                        whatsapp_number=deleted_user.whatsapp_number,
-                        press_name=deleted_user.press_name,
-                        raw_password=deleted_user.raw_password
-                    )
-                else:  # Staff or Admin - use Profile model
-                    Profile.objects.create(
-                        user=user,
-                        raw_password=deleted_user.raw_password,
-                        whatsapp_number=deleted_user.whatsapp_number,
-                        press_name=deleted_user.press_name,
-                        staff_type=deleted_user.staff_type
-                    )
-                
+            user, created = _restore_deleted_user(deleted_user)
+            if created:
                 messages.success(request, f"User {deleted_user.username} restored successfully (recreated)")
-                
-            except Exception as e:
-                messages.error(request, f"Error creating new user for {deleted_user.username}: {str(e)}")
-                return redirect('accounts:recycle_bin')
+            else:
+                messages.success(request, f"User {user.username} restored successfully")
+        except ValueError as e:
+            messages.error(request, str(e))
+            deleted_user.delete()  # Still remove from recycle bin
+            return redirect('accounts:all_users')
+        except Exception as e:
+            logger.exception('Error restoring deleted_user_id=%s', deleted_user.id)
+            messages.error(request, f"Error creating new user for {deleted_user.username}: {str(e)}")
+            return redirect('accounts:recycle_bin')
 
         deleted_user.delete()
         return redirect('accounts:all_users')
@@ -1422,8 +1375,6 @@ def restore_user(request, deleted_user_id):
 
 @login_required
 @admin_required
-@login_required
-@user_passes_test(is_admin)
 def recycle_bin(request):
     """Dedicated recycle bin page for managing deleted users"""
     deleted_users = DeletedUser.objects.all().order_by('-deleted_at')
@@ -1534,90 +1485,45 @@ def download_pdf(request):
 
 @login_required
 def fetch_user_details(request):
-    """API endpoint to fetch customer user details by username, user ID, customer ID, or sequential number for job entry form"""
+    """API endpoint to fetch customer user details by username, user ID, or customer ID"""
     if request.method == 'GET':
         user_input = request.GET.get('username', '').strip()
-        
+
         if not user_input:
-            return JsonResponse({'success': False, 'message': 'User ID, customer ID, or username is required'})
-        
+            return JsonResponse({'success': False, 'message': 'User ID or username is required'})
+
         try:
             user = None
-            
-            # Debug: Check what we have in the database
-            debug_info = []
-            all_customers = CustomerProfile.objects.all()
-            debug_info.append(f"Total customer profiles: {all_customers.count()}")
-            
-            for cp in all_customers:
-                try:
-                    debug_info.append(f"Profile: user_id={cp.user_id}, customer_id={cp.customer_id}, username={cp.user.username}, groups={[g.name for g in cp.user.groups.all()]}")
-                except:
-                    debug_info.append(f"Profile: user_id={cp.user_id}, customer_id={cp.customer_id}, username=ERROR")
-            
-            # First try to find user by customer_id (like CUST001)
+
+            # Try by customer_id (e.g. CUST001)
             if user_input.upper().startswith('CUST'):
-                try:
-                    # Try less strict first
-                    customer_profile = CustomerProfile.objects.filter(
-                        customer_id__iexact=user_input
-                    ).first()
-                    
-                    if customer_profile:
-                        user = customer_profile.user
-                        debug_info.append(f"Found by customer_id: {user.username}")
-                    else:
-                        debug_info.append(f"No profile found with customer_id: {user_input}")
-                        
-                except Exception as e:
-                    debug_info.append(f"Error searching by customer_id: {e}")
-            
-            # If not found by customer_id and input is numeric, try sequential customer numbering
+                customer_profile = CustomerProfile.objects.filter(
+                    customer_id__iexact=user_input
+                ).first()
+                if customer_profile:
+                    user = customer_profile.user
+
+            # Try by sequential number (e.g. "1" → CUST0001)
             if user is None and user_input.isdigit():
-                try:
-                    # Convert sequential number to customer ID format
-                    # e.g., 1 -> CUST0001, 20 -> CUST0020
-                    sequential_number = int(user_input)
-                    customer_id_to_find = f"CUST{sequential_number:04d}"
-                    
-                    # Try to find customer by the formatted customer ID
-                    customer_profile = CustomerProfile.objects.filter(
-                        customer_id=customer_id_to_find
-                    ).first()
-                    
-                    if customer_profile:
-                        user = customer_profile.user
-                        debug_info.append(f"Found by sequential number {user_input} -> {customer_id_to_find}: {user.username}")
-                    else:
-                        debug_info.append(f"No profile found with customer_id: {customer_id_to_find}")
-                        
-                except Exception as e:
-                    debug_info.append(f"Error in sequential search: {e}")
-            
-            # If still not found, try by username (less strict)
+                customer_id_to_find = f"CUST{int(user_input):04d}"
+                customer_profile = CustomerProfile.objects.filter(
+                    customer_id=customer_id_to_find
+                ).first()
+                if customer_profile:
+                    user = customer_profile.user
+
+            # Try by username
             if user is None:
-                try:
-                    user = User.objects.filter(username=user_input).first()
-                    if user:
-                        debug_info.append(f"Found by username: {user.username}")
-                    else:
-                        debug_info.append(f"No user found with username: {user_input}")
-                except Exception as e:
-                    debug_info.append(f"Error searching by username: {e}")
-            
+                user = User.objects.filter(username=user_input).first()
+
             if user:
-                # Get profile data
                 profile_data = get_user_profile_data(user)
-                
-                # Get customer_id from profile
+
                 customer_id = ''
                 if hasattr(user, 'customer_profile') and user.customer_profile:
                     customer_id = user.customer_profile.customer_id or ''
-                elif hasattr(user, 'customerprofile'):
-                    customer_id = user.customerprofile.customer_id or ''
-                
-                # Prepare response data
-                user_data = {
+
+                return JsonResponse({
                     'success': True,
                     'user': {
                         'id': user.id,
@@ -1633,24 +1539,21 @@ def fetch_user_details(request):
                         'press_name': profile_data.get('press_name', ''),
                         'raw_password': profile_data.get('raw_password', ''),
                         'customer_type': profile_data.get('customer_type', ''),
-                    },
-                    'debug': debug_info  # Include debug info temporarily
-                }
-                
-                return JsonResponse(user_data)
+                    }
+                })
             else:
                 return JsonResponse({
-                    'success': False, 
-                    'message': f'Customer user with ID "{user_input}" not found.',
-                    'debug': debug_info
+                    'success': False,
+                    'message': f'Customer with ID "{user_input}" not found.'
                 })
-                
+
         except Exception as e:
+            logger.exception("Error fetching customer details for input: %s", user_input)
             return JsonResponse({
-                'success': False, 
-                'message': f'Error fetching customer details: {str(e)}'
+                'success': False,
+                'message': 'Error fetching customer details.'
             })
-    
+
     return JsonResponse({'success': False, 'message': 'Only GET method allowed'})
 
 
@@ -1759,115 +1662,28 @@ def api_restore_user(request, user_id):
     if request.method == 'POST':
         try:
             deleted_user = get_object_or_404(DeletedUser, id=user_id)
-            
-            # Try to find the original user first
-            original_user_exists = False
-            user = None
-            
-            try:
-                user = User.objects.get(id=deleted_user.original_id)
-                original_user_exists = True
-                
-                # Restore the original user
-                user.is_deleted = False
-                user.deleted_at = None
-                user.save()
-                
-                # Update user data from deleted user if needed
-                user.first_name = deleted_user.first_name
-                user.last_name = deleted_user.last_name
-                user.email = deleted_user.email
-                user.save()
-                
-                # Restore or update profile data
-                if deleted_user.role == 'Customer':
-                    profile, created = CustomerProfile.objects.get_or_create(user=user)
-                    if deleted_user.customer_id:
-                        profile.customer_id = deleted_user.customer_id
-                    if deleted_user.customer_type:
-                        profile.customer_type = deleted_user.customer_type
-                    if deleted_user.whatsapp_number:
-                        profile.whatsapp_number = deleted_user.whatsapp_number
-                    if deleted_user.press_name:
-                        profile.press_name = deleted_user.press_name
-                    if deleted_user.raw_password:
-                        profile.raw_password = deleted_user.raw_password
-                    profile.save()
-                else:  # Staff or Admin
-                    profile, created = Profile.objects.get_or_create(user=user)
-                    if deleted_user.whatsapp_number:
-                        profile.whatsapp_number = deleted_user.whatsapp_number
-                    if deleted_user.press_name:
-                        profile.press_name = deleted_user.press_name
-                    if deleted_user.staff_type:
-                        profile.staff_type = deleted_user.staff_type
-                    if deleted_user.raw_password:
-                        profile.raw_password = deleted_user.raw_password
-                    profile.save()
-                
-            except User.DoesNotExist:
-                # Original user doesn't exist, create a new one
-                original_user_exists = False
-                
-                # Check if username already exists (to avoid duplicates)
-                if User.objects.filter(username=deleted_user.username).exists():
-                    return JsonResponse({
-                        'success': False,
-                        'message': f'Username {deleted_user.username} already exists. Cannot restore.'
-                    })
-                
-                user = User.objects.create_user(
-                    username=deleted_user.username,
-                    email=deleted_user.email,
-                    first_name=deleted_user.first_name,
-                    last_name=deleted_user.last_name,
-                    password=deleted_user.raw_password or 'defaultpassword123'
-                )
-                
-                # Assign role
-                if deleted_user.role in ['Customer', 'Staff', 'Admin']:
-                    group, created = Group.objects.get_or_create(name=deleted_user.role)
-                    user.groups.add(group)
-                
-                # Create profile based on role
-                if deleted_user.role == 'Customer':
-                    CustomerProfile.objects.create(
-                        user=user,
-                        customer_id=deleted_user.customer_id,
-                        customer_type=deleted_user.customer_type,
-                        whatsapp_number=deleted_user.whatsapp_number,
-                        press_name=deleted_user.press_name,
-                        raw_password=deleted_user.raw_password
-                    )
-                else:  # Staff or Admin - use Profile model
-                    Profile.objects.create(
-                        user=user,
-                        raw_password=deleted_user.raw_password,
-                        whatsapp_number=deleted_user.whatsapp_number,
-                        press_name=deleted_user.press_name,
-                        staff_type=deleted_user.staff_type
-                    )
-            
-            # Delete from recycle bin
+            _restore_deleted_user(deleted_user)
             username = deleted_user.username
             deleted_user.delete()
-            
             return JsonResponse({
                 'success': True,
                 'message': f'User {username} restored successfully'
             })
-            
+
         except DeletedUser.DoesNotExist:
             return JsonResponse({
                 'success': False,
                 'message': 'Deleted user not found'
             })
+        except ValueError as e:
+            return JsonResponse({'success': False, 'message': str(e)})
         except Exception as e:
+            logger.exception('api_restore_user failed for user_id=%s', user_id)
             return JsonResponse({
                 'success': False,
                 'message': f'Error restoring user: {str(e)}'
             })
-    
+
     return JsonResponse({'success': False, 'message': 'Only POST method allowed'})
 
 
@@ -1953,100 +1769,15 @@ def api_bulk_restore_users(request):
             for user_id in user_ids:
                 try:
                     deleted_user = DeletedUser.objects.get(id=user_id)
-                    
-                    # Try to find the original user first
-                    original_user_exists = False
-                    user = None
-                    
-                    try:
-                        user = User.objects.get(id=deleted_user.original_id)
-                        original_user_exists = True
-                        
-                        # Restore the original user
-                        user.is_deleted = False
-                        user.deleted_at = None
-                        user.save()
-                        
-                        # Update user data from deleted user if needed
-                        user.first_name = deleted_user.first_name
-                        user.last_name = deleted_user.last_name
-                        user.email = deleted_user.email
-                        user.save()
-                        
-                        # Restore or update profile data
-                        if deleted_user.role == 'Customer':
-                            profile, created = CustomerProfile.objects.get_or_create(user=user)
-                            if deleted_user.customer_id:
-                                profile.customer_id = deleted_user.customer_id
-                            if deleted_user.customer_type:
-                                profile.customer_type = deleted_user.customer_type
-                            if deleted_user.whatsapp_number:
-                                profile.whatsapp_number = deleted_user.whatsapp_number
-                            if deleted_user.press_name:
-                                profile.press_name = deleted_user.press_name
-                            if deleted_user.raw_password:
-                                profile.raw_password = deleted_user.raw_password
-                            profile.save()
-                        else:  # Staff or Admin
-                            profile, created = Profile.objects.get_or_create(user=user)
-                            if deleted_user.whatsapp_number:
-                                profile.whatsapp_number = deleted_user.whatsapp_number
-                            if deleted_user.press_name:
-                                profile.press_name = deleted_user.press_name
-                            if deleted_user.staff_type:
-                                profile.staff_type = deleted_user.staff_type
-                            if deleted_user.raw_password:
-                                profile.raw_password = deleted_user.raw_password
-                            profile.save()
-                        
-                    except User.DoesNotExist:
-                        # Original user doesn't exist, create a new one
-                        original_user_exists = False
-                        
-                        # Check if username already exists (to avoid duplicates)
-                        if User.objects.filter(username=deleted_user.username).exists():
-                            errors.append(f'Username {deleted_user.username} already exists. Skipping.')
-                            continue
-                        
-                        user = User.objects.create_user(
-                            username=deleted_user.username,
-                            email=deleted_user.email,
-                            first_name=deleted_user.first_name,
-                            last_name=deleted_user.last_name,
-                            password=deleted_user.raw_password or 'defaultpassword123'
-                        )
-                        
-                        # Assign role
-                        if deleted_user.role in ['Customer', 'Staff', 'Admin']:
-                            group, created = Group.objects.get_or_create(name=deleted_user.role)
-                            user.groups.add(group)
-                        
-                        # Create profile based on role
-                        if deleted_user.role == 'Customer':
-                            CustomerProfile.objects.create(
-                                user=user,
-                                customer_id=deleted_user.customer_id,
-                                customer_type=deleted_user.customer_type,
-                                whatsapp_number=deleted_user.whatsapp_number,
-                                press_name=deleted_user.press_name,
-                                raw_password=deleted_user.raw_password
-                            )
-                        else:  # Staff or Admin - use Profile model
-                            Profile.objects.create(
-                                user=user,
-                                raw_password=deleted_user.raw_password,
-                                whatsapp_number=deleted_user.whatsapp_number,
-                                press_name=deleted_user.press_name,
-                                staff_type=deleted_user.staff_type
-                            )
-                    
-                    # Delete from recycle bin
+                    _restore_deleted_user(deleted_user)
                     deleted_user.delete()
                     restored_count += 1
-                    
                 except DeletedUser.DoesNotExist:
                     errors.append(f'User ID {user_id} not found')
+                except ValueError as e:
+                    errors.append(str(e) + ' Skipping.')
                 except Exception as e:
+                    logger.exception('api_bulk_restore_users failed for user_id=%s', user_id)
                     errors.append(f'Error restoring user ID {user_id}: {str(e)}')
             
             message = f'Successfully restored {restored_count} user(s)'
@@ -2138,3 +1869,101 @@ def api_bulk_permanent_delete_users(request):
             })
     
     return JsonResponse({'success': False, 'message': 'Only POST method allowed'})
+
+# ---------------------------------------------------------------------------
+# Statistics Page
+# ---------------------------------------------------------------------------
+@login_required
+def statistics_view(request):
+    """Admin statistics dashboard — KPIs, charts, top customers."""
+    from django.db.models.functions import TruncMonth
+    from jobs.models import Job
+    from payments.models import Payment
+    import json
+
+    today = date.today()
+    thirty_days_ago = today - timedelta(days=30)
+    twelve_months_ago = today - timedelta(days=365)
+
+    # ── KPIs ──────────────────────────────────────────────────────────────
+    total_jobs     = Job.objects.count()
+    completed_jobs = Job.objects.filter(bal_amt=0).count()
+    pending_jobs   = total_jobs - completed_jobs
+    total_revenue  = Job.objects.aggregate(s=Sum('total'))['s'] or 0
+    total_received = Job.objects.aggregate(s=Sum('received'))['s'] or 0
+    total_balance  = Job.objects.aggregate(s=Sum('bal_amt'))['s'] or 0
+
+    jobs_this_month = Job.objects.filter(date__year=today.year, date__month=today.month).count()
+    revenue_this_month = Job.objects.filter(
+        date__year=today.year, date__month=today.month
+    ).aggregate(s=Sum('total'))['s'] or 0
+
+    total_customers = User.objects.filter(groups__name='Customer').count()
+    total_staff     = User.objects.filter(groups__name='Staff').count()
+
+    # ── Monthly Revenue (last 12 months) ──────────────────────────────────
+    monthly_data = (
+        Job.objects
+        .filter(date__gte=twelve_months_ago)
+        .annotate(month=TruncMonth('date'))
+        .values('month')
+        .annotate(revenue=Sum('total'), jobs=Count('id'))
+        .order_by('month')
+    )
+    monthly_labels  = [d['month'].strftime('%b %Y') for d in monthly_data]
+    monthly_revenue = [float(d['revenue'] or 0) for d in monthly_data]
+    monthly_jobs    = [int(d['jobs'] or 0) for d in monthly_data]
+
+    # ── Job status distribution ────────────────────────────────────────────
+    status_labels = ['Completed', 'Pending']
+    status_values = [completed_jobs, pending_jobs]
+
+    # ── Top 10 customers by revenue ────────────────────────────────────────
+    top_customers = (
+        Job.objects
+        .values('party_name')
+        .annotate(revenue=Sum('total'), jobs=Count('id'))
+        .order_by('-revenue')[:10]
+    )
+    top_customer_labels  = [c['party_name'] for c in top_customers]
+    top_customer_revenue = [float(c['revenue'] or 0) for c in top_customers]
+
+    # ── Recent 30-day daily job count ─────────────────────────────────────
+    from django.db.models.functions import TruncDate
+    daily_data = (
+        Job.objects
+        .filter(date__gte=thirty_days_ago)
+        .annotate(day=TruncDate('date'))
+        .values('day')
+        .annotate(jobs=Count('id'))
+        .order_by('day')
+    )
+    daily_labels = [d['day'].strftime('%b %d') for d in daily_data]
+    daily_jobs   = [int(d['jobs'] or 0) for d in daily_data]
+
+    context = {
+        # KPIs
+        'total_jobs':         total_jobs,
+        'completed_jobs':     completed_jobs,
+        'pending_jobs':       pending_jobs,
+        'total_revenue':      total_revenue,
+        'total_received':     total_received,
+        'total_balance':      total_balance,
+        'jobs_this_month':    jobs_this_month,
+        'revenue_this_month': revenue_this_month,
+        'total_customers':    total_customers,
+        'total_staff':        total_staff,
+        # Chart JSON
+        'monthly_labels':       json.dumps(monthly_labels),
+        'monthly_revenue':      json.dumps(monthly_revenue),
+        'monthly_jobs':         json.dumps(monthly_jobs),
+        'status_labels':        json.dumps(status_labels),
+        'status_values':        json.dumps(status_values),
+        'top_customer_labels':  json.dumps(top_customer_labels),
+        'top_customer_revenue': json.dumps(top_customer_revenue),
+        'daily_labels':         json.dumps(daily_labels),
+        'daily_jobs':           json.dumps(daily_jobs),
+        # Top customers table
+        'top_customers': list(top_customers),
+    }
+    return render(request, 'dashboards/statistics.html', context)

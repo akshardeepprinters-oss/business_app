@@ -19,7 +19,22 @@ class Payment(BackupMixin, models.Model):
         ('cheque', 'Cheque'),
     ]
     
-    user_id = models.CharField(max_length=100, help_text="User's unique ID (CUST#### format)")
+    # Stored as a ForeignKey to CustomerProfile.customer_id rather than a free
+    # CharField so the DB enforces referential integrity. The underlying
+    # column is still called `user_id` (db_column) and its value is still the
+    # customer_id string (to_field), so existing queries like
+    # ``Payment.objects.filter(user_id='CUST001')`` and ``payment.user_id``
+    # continue to work.
+    user = models.ForeignKey(
+        'accounts.CustomerProfile',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        to_field='customer_id',
+        db_column='user_id',
+        related_name='payments',
+        help_text="Customer this payment belongs to (CUST#### format)",
+    )
     recorded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, 
         on_delete=models.CASCADE, 

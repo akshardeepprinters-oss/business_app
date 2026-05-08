@@ -1,0 +1,405 @@
+{% load static %}
+{% load custom_filters %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Dashboard{% endblock %}</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="{% static 'css/modal-blur.css' %}" rel="stylesheet">
+  <link href="{% static 'css/global.css' %}" rel="stylesheet">
+
+  <!-- Google Translate -->
+  <script type="text/javascript">
+    function googleTranslateElementInit() {
+      new google.translate.TranslateElement(
+        { pageLanguage: 'en', includedLanguages: 'en,mr', layout: google.translate.TranslateElement.InlineLayout.SIMPLE, autoDisplay: false },
+        'google_translate_element'
+      );
+    }
+  </script>
+  <script type="text/javascript" src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+
+  <style>
+    /* ============================================================
+       ROLE THEME — CSS Variables
+       Default = Admin purple. Child templates override this block.
+       ============================================================ */
+    :root {
+      --role-primary:        #7c3aed;
+      --role-primary-2:      #6d28d9;
+      --role-primary-light:  rgba(124, 58, 237, 0.08);
+      --role-hover-bg:       linear-gradient(135deg, #f3e8ff 0%, #ede5f7 100%);
+      --role-hover-color:    #7c3aed;
+      --role-active-bg:      linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%);
+      --role-active-shadow:  rgba(124, 58, 237, 0.25);
+      --role-scrollbar:      rgba(124, 58, 237, 0.2);
+      --role-scrollbar-h:    rgba(124, 58, 237, 0.45);
+      --role-body-bg:        linear-gradient(145deg, #f5f0fa 0%, #ede5f7 30%, #f5f3f0 70%, #faf5ee 100%);
+      --role-border:         rgba(130, 80, 200, 0.1);
+      --role-topbar-shadow:  rgba(130, 80, 200, 0.06);
+      --role-btn-primary:    linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%);
+      --role-btn-shadow:     rgba(124, 58, 237, 0.2);
+      --role-btn-hover:      linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+      --role-btn-hover-shad: rgba(124, 58, 237, 0.35);
+    }
+    /* Child templates inject their colour overrides here */
+    {% block role_theme %}{% endblock %}
+
+    /* ============================================================
+       SHARED LAYOUT & COMPONENT STYLES
+       All role-specific colours come from the variables above.
+       ============================================================ */
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Poppins', 'Inter', sans-serif;
+      margin: 0; padding: 0;
+      background: var(--role-body-bg);
+      min-height: 100vh;
+    }
+
+    #google_translate_element { display: inline-block; margin-right: 1rem; }
+
+    /* ── Sidebar ─────────────────────────────────────────────── */
+    .sidebar {
+      width: 264px;
+      height: 100vh;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      position: fixed; top: 0; left: 0;
+      padding: 1.5rem 1.25rem;
+      transition: transform 0.35s cubic-bezier(0.4,0,0.2,1),
+                  width   0.35s cubic-bezier(0.4,0,0.2,1);
+      box-shadow: 4px 0 24px rgba(0,0,0,0.06), 1px 0 0 var(--role-border);
+      z-index: 50;
+      overflow-y: auto;
+      border-right: 1px solid var(--role-border);
+      border-radius: 0 24px 24px 0;
+    }
+    .sidebar.collapsed { width: 80px; }
+    .sidebar.active    { transform: translateX(-100%); }
+
+    .sidebar-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 1.75rem; padding: 0.25rem 0;
+    }
+
+    .sidebar-header h2 {
+      font-size: 1.25rem; font-weight: 700; margin: 0;
+      color: var(--role-primary);
+      letter-spacing: -0.02em;
+      transition: opacity 0.3s ease;
+      white-space: nowrap; overflow: hidden;
+    }
+    .sidebar.collapsed .sidebar-header h2 { opacity: 0; width: 0; height: 0; }
+
+    .hamburger {
+      font-size: 1.4rem; background: none; border: none;
+      cursor: pointer; padding: 0; color: #64748b;
+    }
+
+    .sidebar-menu { list-style: none; padding: 0; margin: 0; }
+    .sidebar-menu li { margin: 0.2rem 0; }
+
+    .sidebar-menu a {
+      text-decoration: none; color: #475569; font-weight: 500;
+      font-size: 0.9375rem; display: flex; align-items: center;
+      gap: 0.75rem; padding: 0.7rem 1rem; border-radius: 12px;
+      transition: all 0.22s cubic-bezier(0.4,0,0.2,1);
+    }
+    .sidebar-menu a i { width: 20px; text-align: center; font-size: 1rem; transition: transform 0.22s ease; }
+
+    .sidebar-menu a:hover {
+      background: var(--role-hover-bg);
+      color: var(--role-hover-color);
+      transform: translateX(4px);
+      box-shadow: 0 2px 8px var(--role-primary-light);
+    }
+    .sidebar-menu a:hover i { transform: scale(1.12); }
+
+    .sidebar-menu a.active {
+      background: var(--role-active-bg);
+      color: #fff; font-weight: 600;
+      box-shadow: 0 4px 14px var(--role-active-shadow), 0 2px 4px var(--role-primary-light);
+    }
+    .sidebar-menu a.active i { color: #fff; }
+
+    .sidebar.collapsed .sidebar-menu a { justify-content: center; gap: 0; padding: 0.75rem 0; border-radius: 10px; }
+    .sidebar.collapsed .sidebar-menu a span { display: none; }
+    .sidebar.collapsed .sidebar-menu a:hover { transform: none; }
+
+    .sidebar-divider { height: 1px; background: rgba(0,0,0,0.06); margin: 0.6rem 0.5rem; }
+
+    .collapse-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--role-primary); font-size: 1.1rem;
+      padding: 0.45rem; border-radius: 10px;
+      transition: all 0.22s ease;
+    }
+    .collapse-btn:hover { background: var(--role-primary-light); transform: scale(1.1); }
+
+    /* ── Main content ───────────────────────────────────────── */
+    .main-content {
+      margin-left: 264px;
+      padding: 1.25rem 1.5rem;
+      transition: margin-left 0.35s cubic-bezier(0.4,0,0.2,1);
+      min-height: 100vh;
+      animation: fadeIn 0.35s ease;
+    }
+    .sidebar.collapsed ~ .main-content { margin-left: 80px; }
+    .sidebar.active   ~ .main-content  { margin-left: 0; }
+
+    /* ── Topbar ─────────────────────────────────────────────── */
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255,255,255,0.78);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      padding: 0.75rem 1.5rem;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.04), 0 1px 0 var(--role-topbar-shadow);
+      margin-bottom: 1.25rem;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.65);
+      height: 64px;
+    }
+    .topbar h3 { font-size: 1.1rem; font-weight: 600; margin: 0; color: var(--role-primary); }
+    .welcome-text { font-size: 0.95rem; font-weight: 600; color: #334155; margin: 0; }
+    .topbar-actions { display: flex; align-items: center; gap: 0.75rem; }
+
+    .logout-btn {
+      background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%);
+      color: #fff; padding: 0.5rem 1.15rem; border-radius: 12px;
+      text-decoration: none; font-size: 0.85rem; border: none; cursor: pointer;
+      font-weight: 600; display: flex; align-items: center; gap: 0.45rem;
+      height: 40px; transition: all 0.22s ease;
+      box-shadow: 0 2px 8px rgba(238,90,90,0.22);
+    }
+    .logout-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(238,90,90,0.32); }
+
+    /* ── Content wrapper ─────────────────────────────────────── */
+    .content {
+      background: rgba(255,255,255,0.72);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      padding: 1.5rem; border-radius: 20px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.04);
+      border: 1px solid rgba(255,255,255,0.65);
+      width: 100%; max-width: 100%; margin: 0;
+    }
+
+    /* ── Cards ──────────────────────────────────────────────── */
+    .card {
+      background: rgba(255,255,255,0.82);
+      backdrop-filter: blur(6px);
+      border-radius: 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+      padding: 1.25rem; margin-bottom: 1.25rem;
+      border: 1px solid rgba(0,0,0,0.04);
+      transition: all 0.28s cubic-bezier(0.4,0,0.2,1);
+    }
+    .card:hover { box-shadow: 0 8px 28px rgba(0,0,0,0.07); transform: translateY(-2px); }
+    .card-header {
+      padding: 1rem 1.25rem; border-bottom: 1px solid rgba(0,0,0,0.05);
+      margin: -1.25rem -1.25rem 1.25rem -1.25rem;
+      background: rgba(249,250,251,0.65); border-radius: 16px 16px 0 0;
+    }
+    .card-body { padding: 1rem; }
+
+    /* ── Buttons ─────────────────────────────────────────────── */
+    .btn {
+      padding: 0.625rem 1.15rem; margin: 0.25rem 0.125rem;
+      border-radius: 12px; font-weight: 600; font-size: 0.875rem;
+      line-height: 1.5;
+      transition: all 0.22s cubic-bezier(0.4,0,0.2,1);
+      border: none; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 0.375rem;
+      text-decoration: none; font-family: inherit;
+    }
+    .btn-primary {
+      background: var(--role-btn-primary); color: #fff;
+      box-shadow: 0 2px 8px var(--role-btn-shadow);
+    }
+    .btn-primary:hover {
+      background: var(--role-btn-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px var(--role-btn-hover-shad);
+    }
+    .btn-secondary { background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%); color: #fff; }
+    .btn-secondary:hover { background: linear-gradient(135deg, #64748b 0%, #475569 100%); transform: translateY(-1px); }
+    .btn-danger {
+      background: linear-gradient(135deg, #ff6b6b 0%, #dc2626 100%); color: #fff;
+      box-shadow: 0 2px 8px rgba(220,38,38,0.2);
+    }
+    .btn-danger:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(220,38,38,0.3); }
+    .btn-success {
+      background: linear-gradient(135deg, #34d399 0%, #059669 100%); color: #fff;
+      box-shadow: 0 2px 8px rgba(5,150,105,0.2);
+    }
+    .btn-success:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(5,150,105,0.3); }
+    .btn-warning {
+      background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%); color: #fff;
+      box-shadow: 0 2px 8px rgba(217,119,6,0.2);
+    }
+    .btn-warning:hover { transform: translateY(-2px); }
+    .btn-info {
+      background: linear-gradient(135deg, #60a5fa 0%, #2563eb 100%); color: #fff;
+      box-shadow: 0 2px 8px rgba(37,99,235,0.2);
+    }
+    .btn-info:hover { transform: translateY(-2px); }
+    .btn-sm { padding: 0.4rem 0.85rem; font-size: 0.8rem; border-radius: 8px; }
+    .btn-lg { padding: 0.75rem 1.5rem; font-size: 1rem; border-radius: 14px; }
+
+    /* ── Messages ────────────────────────────────────────────── */
+    .messages { margin-bottom: 1.25rem; }
+    .message {
+      padding: 0.85rem 1.25rem; border-radius: 14px; margin-bottom: 0.65rem;
+      backdrop-filter: blur(6px); animation: slideDown 0.3s ease;
+      display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem;
+    }
+    .message.success { background: linear-gradient(135deg,rgba(209,250,223,0.92),rgba(167,243,208,0.6)); color: #065f46; box-shadow: 0 2px 8px rgba(16,185,129,0.1); }
+    .message.error   { background: linear-gradient(135deg,rgba(254,226,226,0.92),rgba(254,202,202,0.6)); color: #b91c1c; box-shadow: 0 2px 8px rgba(239,68,68,0.1);   }
+    .message.warning { background: linear-gradient(135deg,rgba(254,243,199,0.92),rgba(253,230,138,0.6)); color: #92400e; box-shadow: 0 2px 8px rgba(245,158,11,0.1); }
+    .message.info    { background: linear-gradient(135deg,rgba(219,234,254,0.92),rgba(191,219,254,0.6)); color: #1e40af; box-shadow: 0 2px 8px rgba(37,99,235,0.1);   }
+
+    /* ── Dashboard card (stat card) ──────────────────────────── */
+    .dashboard-card {
+      background: rgba(255,255,255,0.88); backdrop-filter: blur(6px);
+      border-radius: 18px; box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+      padding: 1.5rem; margin-bottom: 1.5rem;
+      transition: all 0.28s cubic-bezier(0.4,0,0.2,1);
+      border: 1px solid rgba(0,0,0,0.04);
+    }
+    .dashboard-card:hover { box-shadow: 0 10px 32px rgba(0,0,0,0.09); transform: translateY(-3px); }
+
+    /* ── Scrollbar ───────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--role-scrollbar); border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--role-scrollbar-h); }
+
+    /* ── Animations ──────────────────────────────────────────── */
+    @keyframes fadeIn   { from { opacity: 0; }             to { opacity: 1; } }
+    @keyframes slideDown{ from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+
+    /* ── Responsive ──────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); border-radius: 0; }
+      .sidebar.active { transform: translateX(0); }
+      .main-content { margin-left: 0; padding: 1rem; }
+      .topbar { flex-direction: column; height: auto; gap: 0.6rem; padding: 0.75rem 1rem; }
+      .content { border-radius: 14px; padding: 1rem; }
+    }
+  </style>
+
+  {% block extra_head %}{% endblock %}
+</head>
+
+<body>
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h2>{% block sidebar_title %}Dashboard{% endblock %}</h2>
+      <div style="display:flex;gap:0.4rem;align-items:center;">
+        <button class="collapse-btn" id="collapseSidebar" title="Collapse sidebar">
+          <i class="fas fa-arrow-left"></i>
+        </button>
+        <button class="hamburger" id="sidebarToggle" style="display:none;" title="Close">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+    </div>
+
+    <ul class="sidebar-menu">
+      {% block sidebar_nav %}{% endblock %}
+    </ul>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="main-content">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="welcome-text">{% block welcome_text %}{% endblock %}</div>
+      <div class="topbar-actions">
+        <div id="google_translate_element"></div>
+        <a href="{% url 'accounts:logout' %}" class="logout-btn">
+          <i class="fas fa-sign-out-alt"></i>
+          <span>Logout</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Flash Messages -->
+    {% if messages %}
+    <div class="messages">
+      {% for message in messages %}
+      <div class="message {{ message.tags }}">
+        {% if message.tags == 'success' %}<i class="fas fa-check-circle"></i>
+        {% elif message.tags == 'error' %}<i class="fas fa-exclamation-circle"></i>
+        {% elif message.tags == 'warning' %}<i class="fas fa-exclamation-triangle"></i>
+        {% else %}<i class="fas fa-info-circle"></i>{% endif %}
+        <span>{{ message }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Page Content -->
+    <main class="content">
+      {% block page_content %}{% endblock %}
+    </main>
+
+  </div><!-- /.main-content -->
+
+  <!-- Shared JS -->
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const sidebar        = document.getElementById('sidebar');
+      const sidebarToggle  = document.getElementById('sidebarToggle');
+      const collapseSidebar = document.getElementById('collapseSidebar');
+
+      // Show mobile hamburger on small screens
+      function checkMobile() {
+        if (window.innerWidth <= 768) {
+          sidebarToggle.style.display = 'flex';
+        } else {
+          sidebarToggle.style.display = 'none';
+          sidebar.classList.remove('active');
+        }
+      }
+      checkMobile();
+      window.addEventListener('resize', checkMobile);
+
+      // Mobile open/close
+      sidebarToggle.addEventListener('click', function () {
+        sidebar.classList.toggle('active');
+      });
+
+      // Desktop collapse
+      collapseSidebar.addEventListener('click', function () {
+        sidebar.classList.toggle('collapsed');
+        const icon = this.querySelector('i');
+        if (sidebar.classList.contains('collapsed')) {
+          icon.classList.replace('fa-arrow-left', 'fa-arrow-right');
+        } else {
+          icon.classList.replace('fa-arrow-right', 'fa-arrow-left');
+        }
+      });
+
+      // Confirm-delete guard
+      document.querySelectorAll('.delete-link').forEach(link => {
+        link.addEventListener('click', function (e) {
+          if (!confirm('Are you sure you want to delete this item?')) e.preventDefault();
+        });
+      });
+    });
+  </script>
+
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

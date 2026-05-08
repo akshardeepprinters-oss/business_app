@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "dashboards/base_admin.html" %}
 {% load static %}
 
 {% block title %}Pending Payments{% endblock %}
@@ -176,7 +176,7 @@
               <td class="px-4 py-4 whitespace-nowrap text-sm font-medium">
                 <div class="flex space-x-2">
                   <a href="{% url 'payments:approve_payment' payment.id %}" 
-                     class="text-white bg-gradient-to-r from-green-400 via-green-500 to-green-600 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-green-300 dark:focus:ring-green-800 shadow-lg shadow-green-500/50 dark:shadow-lg dark:shadow-green-800/80 font-medium rounded-lg text-xs px-3 py-1.5 text-center me-2 mb-2 inline-flex items-center"
+                     class="text-white bg-gradient-to-r from-purple-500 via-purple-600 to-purple-700 hover:bg-gradient-to-br focus:ring-4 focus:outline-none focus:ring-purple-300 dark:focus:ring-purple-800 shadow-lg shadow-purple-500/50 dark:shadow-lg dark:shadow-purple-800/80 font-medium rounded-lg text-xs px-3 py-1.5 text-center me-2 mb-2 inline-flex items-center"
                      title="Approve">
                     <i class="fas fa-check mr-1"></i>Approve
                   </a>

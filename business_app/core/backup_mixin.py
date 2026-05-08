@@ -1,43 +1,46 @@
+"""Legacy BackupMixin — kept as a no-op for backward compatibility.
+
+The old implementation triggered a full ``pg_dump``/sqlite dump on EVERY
+``.save()`` and ``.delete()`` of every model that inherited it. With dozens
+of models inheriting it (Job, Payment, CustomerProfile, Profile, User,
+DeletedUser, DeletedJob, Stock, StockUsage, PaymentJob, …), a single page
+load that touched ten records produced ten full database dumps — measurable
+in seconds per request and gigabytes per day of disk churn.
+
+The mixin is now an empty class. Backups are produced by:
+
+* the on-demand admin UI under ``/core/backup/``
+* the ``manage.py backup`` management command
+* the Celery beat task ``core.tasks.run_scheduled_backup``
+
+The class is preserved (rather than deleted) because existing model migrations
+declare ``bases=(core.backup_mixin.BackupMixin, models.Model)`` and removing
+the import would break ``manage.py migrate`` on existing databases.
 """
-Mixin and decorator for automatic database backups on model changes.
-"""
-from functools import wraps
-from core.backup_utils import create_backup
+
 import logging
+import warnings
 
 logger = logging.getLogger(__name__)
 
-def backup_on_change(func):
-    """
-    Decorator to create a backup after a model save or delete operation.
-    """
-    @wraps(func)
-    def wrapper(self, *args, **kwargs):
-        try:
-            # Call the original function
-            result = func(self, *args, **kwargs)
-            
-            # Create backup after successful operation
-            try:
-                backup_path = create_backup()
-                logger.info(f"Backup created after {func.__name__} on {self.__class__.__name__}: {backup_path}")
-            except Exception as backup_error:
-                logger.error(f"Failed to create backup after {func.__name__} on {self.__class__.__name__}: {str(backup_error)}")
-            
-            return result
-        except Exception as e:
-            logger.error(f"Error in {func.__name__} on {self.__class__.__name__}: {str(e)}")
-            raise
-    return wrapper
 
 class BackupMixin:
+    """No-op mixin retained for migration compatibility.
+
+    New code should NOT inherit from this. Triggering a full database dump on
+    every model write is a footgun — use the scheduled task or the admin UI.
     """
-    Mixin to add automatic backup functionality to Django models.
-    """
-    @backup_on_change
-    def save(self, *args, **kwargs):
-        return super().save(*args, **kwargs)
-    
-    @backup_on_change
-    def delete(self, *args, **kwargs):
-        return super().delete(*args, **kwargs)
+
+    # Intentionally empty. Do NOT override save()/delete() here.
+    pass
+
+
+def backup_on_change(func):
+    """Deprecated decorator — now a passthrough that logs a warning once."""
+    warnings.warn(
+        "core.backup_mixin.backup_on_change is deprecated and is now a no-op. "
+        "Use the scheduled backup task or the admin UI instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return func

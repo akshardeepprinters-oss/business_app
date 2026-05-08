@@ -38,6 +38,9 @@ urlpatterns = [
     path("api/dashboard-data/", views.dashboard_data_api, name="dashboard_data_api"),
     path("api/dashboard-charts/", views.dashboard_charts_api, name="dashboard_charts_api"),
     
+    # Statistics page
+    path("statistics/", views.statistics_view, name="statistics"),
+
     # AJAX API endpoints
     path("api/user/<int:user_id>/", views.get_user_details, name="get_user_details"),
     path("api/search-customer/", api_views.search_customer, name="search_customer"),

@@ -1,0 +1,400 @@
+{% extends "dashboards/base_admin.html" %}
+{% load static %}
+
+{% block title %}Statistics — Admin{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  .stat-card {
+    background: #fff;
+    border-radius: 18px;
+    padding: 22px 24px;
+    border: 1px solid rgba(0,0,0,0.05);
+    transition: all 0.25s cubic-bezier(0.4,0,0.2,1);
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 18px 18px 0 0;
+  }
+  .stat-card:hover { transform: translateY(-4px); box-shadow: 0 12px 36px rgba(0,0,0,0.10); }
+  .stat-card.purple::before { background: linear-gradient(90deg, #9966CC, #7a4da3); }
+  .stat-card.green::before  { background: linear-gradient(90deg, #10b981, #059669); }
+  .stat-card.yellow::before { background: linear-gradient(90deg, #f59e0b, #d97706); }
+  .stat-card.blue::before   { background: linear-gradient(90deg, #3b82f6, #2563eb); }
+  .stat-card.red::before    { background: linear-gradient(90deg, #ef4444, #dc2626); }
+  .stat-card.indigo::before { background: linear-gradient(90deg, #6366f1, #4f46e5); }
+  .stat-icon {
+    width: 48px; height: 48px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .chart-card {
+    background: #fff;
+    border-radius: 18px;
+    padding: 24px;
+    border: 1px solid rgba(0,0,0,0.05);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+  }
+  .chart-card h3 {
+    font-size: 15px; font-weight: 600; color: #1e1b2e;
+    margin: 0 0 20px 0; display: flex; align-items: center; gap: 8px;
+  }
+  .chart-card h3 span.dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #9966CC; display: inline-block;
+  }
+  .top-table th {
+    background: linear-gradient(135deg, #faf8ff, #f3eeff);
+    color: #9966CC; font-size: 12px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    padding: 10px 14px; border-bottom: 2px solid #ede9f7;
+  }
+  .top-table td { padding: 10px 14px; font-size: 13px; border-bottom: 1px solid #f3f4f6; color: #374151; }
+  .top-table tbody tr:hover { background: #faf5ff; }
+  .top-table tbody tr:last-child td { border-bottom: none; }
+  .revenue-bar { height: 6px; background: #f0eaf8; border-radius: 3px; margin-top: 4px; }
+  .revenue-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #9966CC, #7a4da3); }
+  .page-header {
+    background: linear-gradient(135deg, #9966CC 0%, #7a4da3 60%, #6d28d9 100%);
+    border-radius: 20px; padding: 28px 32px; margin-bottom: 28px;
+    position: relative; overflow: hidden;
+  }
+  .page-header::after {
+    content: ''; position: absolute; top: -40px; right: -40px;
+    width: 200px; height: 200px; border-radius: 50%;
+    background: rgba(255,255,255,0.06);
+  }
+  .page-header::before {
+    content: ''; position: absolute; bottom: -60px; left: 30%;
+    width: 160px; height: 160px; border-radius: 50%;
+    background: rgba(255,255,255,0.04);
+  }
+</style>
+{% endblock %}
+
+{% block page_content %}
+
+<!-- Page Header -->
+<div class="page-header">
+  <div class="relative">
+    <h1 class="text-2xl font-bold text-white mb-1">Statistics</h1>
+    <p class="text-purple-200 text-sm">Business overview · All-time data</p>
+  </div>
+</div>
+
+<!-- KPI Grid -->
+<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-7">
+
+  <div class="stat-card purple">
+    <div class="flex items-start gap-3">
+      <div class="stat-icon" style="background:#f3e8ff;">
+        <i class="fas fa-briefcase" style="color:#9966CC;"></i>
+      </div>
+      <div>
+        <p class="text-xs text-gray-500 font-medium mb-0.5">Total Jobs</p>
+        <p class="text-2xl font-bold text-gray-900">{{ total_jobs }}</p>
+        <p class="text-xs text-purple-500 mt-1">{{ jobs_this_month }} this month</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card green">
+    <div class="flex items-start gap-3">
+      <div class="stat-icon" style="background:#ecfdf5;">
+        <i class="fas fa-check-circle" style="color:#10b981;"></i>
+      </div>
+      <div>
+        <p class="text-xs text-gray-500 font-medium mb-0.5">Completed</p>
+        <p class="text-2xl font-bold text-gray-900">{{ completed_jobs }}</p>
+        <p class="text-xs text-green-500 mt-1">
+          {% if total_jobs %}{{ completed_jobs|floatformat:0 }}/{{ total_jobs }}{% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card yellow">
+    <div class="flex items-start gap-3">
+      <div class="stat-icon" style="background:#fffbeb;">
+        <i class="fas fa-clock" style="color:#f59e0b;"></i>
+      </div>
+      <div>
+        <p class="text-xs text-gray-500 font-medium mb-0.5">Pending</p>
+        <p class="text-2xl font-bold text-gray-900">{{ pending_jobs }}</p>
+        <p class="text-xs text-yellow-500 mt-1">Outstanding</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card blue">
+    <div class="flex items-start gap-3">
+      <div class="stat-icon" style="background:#eff6ff;">
+        <i class="fas fa-rupee-sign" style="color:#3b82f6;"></i>
+      </div>
+      <div>
+        <p class="text-xs text-gray-500 font-medium mb-0.5">Total Revenue</p>
+        <p class="text-2xl font-bold text-gray-900">₹{{ total_revenue|floatformat:0 }}</p>
+        <p class="text-xs text-blue-500 mt-1">₹{{ revenue_this_month|floatformat:0 }} this month</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-card red">
+    <div class="flex items-start gap-3">
+      <div class="stat-icon" style="background:#fef2f2;">
+        <i class="fas fa-wallet" style="color:#ef4444;"></i>
+      </div>
+      <div>
+        <p class="text-xs text-gray-500 font-medium mb-0.5">Balance Due</p>
+        <p class="text-2xl font-bold text-gray-900">₹{{ total_balance|floatformat:0 }}</p>
+        <p class="text-xs text-red-500 mt-1">Uncollected</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Second row KPIs -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-7">
+  <div class="stat-card indigo">
+    <div class="flex items-center gap-3">
+      <div class="stat-icon" style="background:#eef2ff;"><i class="fas fa-hand-holding-usd" style="color:#6366f1;"></i></div>
+      <div>
+        <p class="text-xs text-gray-500">Total Received</p>
+        <p class="text-xl font-bold text-gray-900">₹{{ total_received|floatformat:0 }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="stat-card green">
+    <div class="flex items-center gap-3">
+      <div class="stat-icon" style="background:#ecfdf5;"><i class="fas fa-users" style="color:#10b981;"></i></div>
+      <div>
+        <p class="text-xs text-gray-500">Customers</p>
+        <p class="text-xl font-bold text-gray-900">{{ total_customers }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="stat-card purple">
+    <div class="flex items-center gap-3">
+      <div class="stat-icon" style="background:#f3e8ff;"><i class="fas fa-user-tie" style="color:#9966CC;"></i></div>
+      <div>
+        <p class="text-xs text-gray-500">Staff Members</p>
+        <p class="text-xl font-bold text-gray-900">{{ total_staff }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="stat-card blue">
+    <div class="flex items-center gap-3">
+      <div class="stat-icon" style="background:#eff6ff;"><i class="fas fa-calendar-alt" style="color:#3b82f6;"></i></div>
+      <div>
+        <p class="text-xs text-gray-500">Jobs This Month</p>
+        <p class="text-xl font-bold text-gray-900">{{ jobs_this_month }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+
+  <!-- Monthly Revenue -->
+  <div class="chart-card lg:col-span-2">
+    <h3><span class="dot"></span>Monthly Revenue (Last 12 Months)</h3>
+    <div style="height:240px;"><canvas id="monthlyRevenueChart"></canvas></div>
+  </div>
+
+  <!-- Job Status Donut -->
+  <div class="chart-card">
+    <h3><span class="dot" style="background:#10b981;"></span>Job Status</h3>
+    <div style="height:220px;display:flex;align-items:center;justify-content:center;">
+      <canvas id="jobStatusChart"></canvas>
+    </div>
+    <div class="flex justify-center gap-5 mt-3">
+      <div class="flex items-center gap-2 text-xs text-gray-600">
+        <span style="width:10px;height:10px;border-radius:3px;background:#10b981;display:inline-block;"></span>Completed ({{ completed_jobs }})
+      </div>
+      <div class="flex items-center gap-2 text-xs text-gray-600">
+        <span style="width:10px;height:10px;border-radius:3px;background:#f59e0b;display:inline-block;"></span>Pending ({{ pending_jobs }})
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Charts Row 2 -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+
+  <!-- Daily Jobs (last 30 days) -->
+  <div class="chart-card">
+    <h3><span class="dot" style="background:#3b82f6;"></span>Daily Jobs — Last 30 Days</h3>
+    <div style="height:220px;"><canvas id="dailyJobsChart"></canvas></div>
+  </div>
+
+  <!-- Monthly Job Count -->
+  <div class="chart-card">
+    <h3><span class="dot" style="background:#f59e0b;"></span>Monthly Job Volume</h3>
+    <div style="height:220px;"><canvas id="monthlyJobsChart"></canvas></div>
+  </div>
+
+</div>
+
+<!-- Top Customers Table -->
+{% if top_customers %}
+<div class="chart-card">
+  <h3><span class="dot" style="background:#ef4444;"></span>Top 10 Customers by Revenue</h3>
+  {% with max_rev=top_customers.0.revenue %}
+  <div class="overflow-x-auto">
+    <table class="top-table w-full" style="box-shadow:none;margin:0;">
+      <thead>
+        <tr>
+          <th style="width:36px;">#</th>
+          <th>Customer</th>
+          <th>Jobs</th>
+          <th>Revenue</th>
+          <th style="min-width:140px;">Share</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in top_customers %}
+        <tr>
+          <td class="font-semibold text-gray-400">{{ forloop.counter }}</td>
+          <td class="font-medium text-gray-800">{{ c.party_name }}</td>
+          <td class="text-gray-600">{{ c.jobs }}</td>
+          <td class="font-semibold text-gray-900">₹{{ c.revenue|floatformat:0 }}</td>
+          <td>
+            <div class="revenue-bar">
+              {% if max_rev %}
+              <div class="revenue-bar-fill" style="width:{% widthratio c.revenue max_rev 100 %}%;"></div>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endwith %}
+</div>
+{% endif %}
+
+{% endblock page_content %}
+
+{% block extra_js %}
+<script>
+const purple    = '#9966CC';
+const purpleL   = 'rgba(153,102,204,0.12)';
+const green     = '#10b981';
+const greenL    = 'rgba(16,185,129,0.1)';
+const yellow    = '#f59e0b';
+const blue      = '#3b82f6';
+const blueL     = 'rgba(59,130,246,0.1)';
+
+Chart.defaults.font.family = "'Poppins', 'Inter', sans-serif";
+Chart.defaults.font.size   = 12;
+Chart.defaults.color       = '#6b7280';
+
+// ── Monthly Revenue ──────────────────────────────────────────────────────
+new Chart(document.getElementById('monthlyRevenueChart'), {
+  type: 'line',
+  data: {
+    labels: {{ monthly_labels|safe }},
+    datasets: [{
+      label: 'Revenue (₹)',
+      data: {{ monthly_revenue|safe }},
+      borderColor: purple,
+      backgroundColor: purpleL,
+      borderWidth: 2.5,
+      tension: 0.4,
+      fill: true,
+      pointBackgroundColor: purple,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false }, ticks: { maxRotation: 45 } },
+      y: {
+        grid: { color: 'rgba(0,0,0,0.04)' },
+        ticks: { callback: v => '₹' + (v >= 1000 ? (v/1000).toFixed(0)+'k' : v) }
+      }
+    }
+  }
+});
+
+// ── Job Status Donut ─────────────────────────────────────────────────────
+new Chart(document.getElementById('jobStatusChart'), {
+  type: 'doughnut',
+  data: {
+    labels: {{ status_labels|safe }},
+    datasets: [{
+      data: {{ status_values|safe }},
+      backgroundColor: [green, yellow],
+      borderWidth: 0,
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '72%',
+    plugins: { legend: { display: false } }
+  }
+});
+
+// ── Daily Jobs ───────────────────────────────────────────────────────────
+new Chart(document.getElementById('dailyJobsChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ daily_labels|safe }},
+    datasets: [{
+      label: 'Jobs',
+      data: {{ daily_jobs|safe }},
+      backgroundColor: blueL,
+      borderColor: blue,
+      borderWidth: 1.5,
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } },
+      y: { grid: { color: 'rgba(0,0,0,0.04)' }, beginAtZero: true, ticks: { stepSize: 1 } }
+    }
+  }
+});
+
+// ── Monthly Job Volume ───────────────────────────────────────────────────
+new Chart(document.getElementById('monthlyJobsChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ monthly_labels|safe }},
+    datasets: [{
+      label: 'Jobs',
+      data: {{ monthly_jobs|safe }},
+      backgroundColor: 'rgba(245,158,11,0.15)',
+      borderColor: yellow,
+      borderWidth: 1.5,
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false }, ticks: { maxRotation: 45 } },
+      y: { grid: { color: 'rgba(0,0,0,0.04)' }, beginAtZero: true, ticks: { stepSize: 1 } }
+    }
+  }
+});
+</script>
+{% endblock %}

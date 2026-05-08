@@ -29,6 +29,7 @@ urlpatterns = [
     
 
     # Staff
+    path("staff/job-entry/", views.job_entry_staff, name="job_entry_staff"),
     path("staff/job-lists/", views.job_lists_staff, name="job_lists_staff"),
 
     # Customer

@@ -20,7 +20,11 @@ class PaymentForm(forms.ModelForm):
     
     class Meta:
         model = Payment
-        fields = ['user_id', 'amount', 'payment_mode']
+        # `user_id` is defined explicitly as a form field above (a ModelChoiceField
+        # on User that returns the customer_id via clean_user_id). The model's
+        # FK is named `user`, so we keep it out of Meta.fields and let views
+        # pass user_id=cleaned_data['user_id'] to Payment.objects.create().
+        fields = ['amount', 'payment_mode']
         widgets = {
             'amount': forms.NumberInput(
                 attrs={

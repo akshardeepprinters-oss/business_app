@@ -1,6 +1,38 @@
-from django.contrib import admin
 from django import forms
-from .models import ThemeSettings, UserRoleTheme, UserThemePreference
+from django.contrib import admin
+
+from .models import BackupHistory, ThemeSettings, UserRoleTheme, UserThemePreference
+
+
+@admin.register(BackupHistory)
+class BackupHistoryAdmin(admin.ModelAdmin):
+    """Read-only audit log for backups. Don't allow add/edit from the admin —
+    the entries are written by code paths that need to record sha256, file
+    size, and trigger atomically alongside the dump."""
+
+    list_display = ("filename", "status", "trigger", "size_display",
+                    "email_sent", "created_at", "created_by")
+    list_filter = ("status", "trigger", "email_sent", "created_at")
+    search_fields = ("filename", "sha256", "error", "created_by__username")
+    readonly_fields = [f.name for f in BackupHistory._meta.fields]
+    ordering = ("-created_at",)
+
+    @admin.display(description="Size", ordering="size_bytes")
+    def size_display(self, obj):
+        # filesizeformat-equivalent for the changelist column
+        n = obj.size_bytes
+        for unit in ("B", "KB", "MB", "GB", "TB"):
+            if n < 1024:
+                return f"{n:.1f} {unit}" if unit != "B" else f"{n} B"
+            n /= 1024
+        return f"{n:.1f} PB"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
 
 class ThemeSettingsForm(forms.ModelForm):
     class Meta:

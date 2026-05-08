@@ -1,38 +1,27 @@
-from django.http import JsonResponse
+from decimal import Decimal
 from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.contrib.auth.models import Group
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.utils import timezone
 from django.core.paginator import Paginator
-from .models import Payment
+from .models import Payment, PaymentJob
 from .forms import PaymentForm
-from core.template_utils import get_template_path
+from core.template_utils import get_template_path, is_admin, is_staff_user
 from core.decorators import admin_required, staff_required
 from jobs.models import Job
-from jobs.models import Job
+from accounts.models import CustomerProfile
 
 User = get_user_model()
-
-
-def is_admin(user):
-    """Check if user is admin or superuser"""
-    return user.is_superuser or user.groups.filter(name="Admin").exists()
-
-
-def is_staff_user(user):
-    """Check if user is in Staff group (non-superuser staff)"""
-    return user.groups.filter(name="Staff").exists()
 
 
 def update_customer_balance(user_id, amount):
     """
     Update customer balance when payment is approved.
     """
-    from accounts.models import CustomerProfile
-    from decimal import Decimal
     
     try:
         customer_profile = CustomerProfile.objects.get(customer_id=user_id)
@@ -47,7 +36,6 @@ def update_customer_press_name(user_id, press_name):
     """
     Update customer press name.
     """
-    from accounts.models import CustomerProfile
     
     try:
         customer_profile = CustomerProfile.objects.get(customer_id=user_id)
@@ -63,8 +51,6 @@ def payment_history_admin(request):
     """
     Admin view for payment history with filtering and pagination.
     """
-    from accounts.models import CustomerProfile
-    from django.db.models import Q
     
     # Get all payments for admin
     payments = Payment.objects.filter(is_deleted=False).select_related('recorded_by', 'approved_by').order_by('-created_at')
@@ -109,8 +95,6 @@ def record_payment_admin(request):
     """
     Simplified admin version of record payment view.
     """
-    from accounts.models import CustomerProfile
-    from jobs.models import Job
     
     # Get all customers for the dropdown
     customers = CustomerProfile.objects.all().order_by('customer_id')
@@ -176,7 +160,6 @@ def record_payment_admin(request):
                             job.save()
                             
                             # Create PaymentJob relationship
-                            from .models import PaymentJob
                             PaymentJob.objects.create(
                                 payment=payment,
                                 job=job,
@@ -206,8 +189,6 @@ def new_record_payment(request):
     """
     New simplified payment recording view with modern UI.
     """
-    from accounts.models import CustomerProfile
-    from jobs.models import Job
     
     # Get all customers for the dropdown
     customers = CustomerProfile.objects.all().order_by('customer_id')
@@ -273,7 +254,6 @@ def new_record_payment(request):
                             job.save()
                             
                             # Create PaymentJob relationship
-                            from .models import PaymentJob
                             PaymentJob.objects.create(
                                 payment=payment,
                                 job=job,
@@ -306,9 +286,6 @@ def payment_management(request):
     """
     from django.db.models import Sum, F, Value
     from django.db.models.functions import Coalesce
-    from accounts.models import CustomerProfile
-    from jobs.models import Job
-    from .models import PaymentJob
     
     # Get all non-deleted payments for admins/staff
     if request.user.is_superuser:
@@ -420,7 +397,6 @@ def payment_recycle_bin(request):
     """
     View for the Recycle Bin showing deleted payments.
     """
-    from accounts.models import CustomerProfile
     
     # Get deleted payments for admins/staff
     if request.user.is_superuser:
@@ -543,9 +519,6 @@ def record_payment(request):
       - If Balance reaches 0, automatically mark the job as Fully Paid.
     """
     from django.utils import timezone
-    from jobs.models import Job
-    from decimal import Decimal
-    from .models import PaymentJob
     
     # Get today's date for the form
     today_date = timezone.now()
@@ -807,7 +780,6 @@ def payment_history(request):
     """
     from django.db.models import Sum, F, Value
     from django.db.models.functions import Coalesce
-    from accounts.models import CustomerProfile
     
     # Get all non-deleted payments for admins
     payments = Payment.objects.filter(is_deleted=False).select_related('recorded_by', 'approved_by').order_by('-created_at')
@@ -858,8 +830,6 @@ def get_user_jobs(request):
     
     try:
         # Import models here to avoid circular imports
-        from accounts.models import CustomerProfile
-        from jobs.models import Job
         from django.contrib.auth import get_user_model
         User = get_user_model()
         
@@ -990,7 +960,6 @@ def customer_payment_history(request, customer_id):
     ).order_by('-created_at')
     
     # Get customer profile for additional info
-    from accounts.models import CustomerProfile
     try:
         customer_profile = CustomerProfile.objects.get(customer_id=customer_id)
         press_name = customer_profile.press_name
@@ -1029,7 +998,6 @@ def edit_payment(request, payment_id):
         new_payment_date = request.POST.get('payment_date')
         
         if new_amount:
-            from decimal import Decimal
             new_amount = Decimal(new_amount)
             
             # Store the old amount for balance adjustment
@@ -1069,7 +1037,6 @@ def revert_payment_from_jobs(payment, old_amount):
     """
     Revert a payment from jobs to restore their previous state.
     """
-    from decimal import Decimal
     
     # Get all payment jobs for this payment
     payment_jobs = payment.paymentjob_set.all()
@@ -1151,16 +1118,12 @@ def apply_payment_to_jobs(payment, selected_jobs):
     - Recalculate and update the Balance Amount (Total – Paid).
     - If Balance reaches 0, automatically mark the job as Fully Paid.
     """
-    from jobs.models import Job
-    from decimal import Decimal
-    from .models import PaymentJob
     
     if not selected_jobs:
         # If no jobs are selected, fetch all jobs with outstanding balances for this customer
         # ordered by job date (oldest first)
         try:
             # Get customer profile to get the press name
-            from accounts.models import CustomerProfile
             customer_profile = CustomerProfile.objects.get(customer_id=payment.user_id)
             press_name = customer_profile.press_name or ""
             
